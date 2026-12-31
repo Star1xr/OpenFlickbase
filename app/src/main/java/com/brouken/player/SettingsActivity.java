@@ -42,23 +42,24 @@ public class SettingsActivity extends AppCompatActivity {
 
     private int dp(float x){return Math.round(x * getResources().getDisplayMetrics().density);}
     @Override protected void onCreate(Bundle savedInstanceState) {
+        FlickTheme.apply(this,false);
         super.onCreate(savedInstanceState);
         String page=getIntent().getStringExtra("page");
         if(page==null)page="settings";
-        getWindow().setStatusBarColor(0xff111216);
-        getWindow().setNavigationBarColor(0xff111216);
+        getWindow().setStatusBarColor(FlickTheme.surface(this));
+        getWindow().setNavigationBarColor(FlickTheme.surface(this));
         LinearLayout layout=new LinearLayout(this);layout.setOrientation(LinearLayout.VERTICAL);
-        layout.setBackgroundColor(0xff111216);
+        layout.setBackgroundColor(FlickTheme.surface(this));
         MaterialToolbar toolbar=new MaterialToolbar(this);
         toolbar.setTitle("about".equals(page)?"About":"subtitles".equals(page)?"Subtitle appearance":"Settings");
-        toolbar.setNavigationIcon(R.drawable.flickbase_back);toolbar.setNavigationContentDescription("Back");
+        toolbar.setNavigationIcon(R.drawable.flickbase_back);toolbar.setNavigationIconTint(FlickTheme.onSurface(this));toolbar.setNavigationContentDescription("Back");
         toolbar.setNavigationOnClickListener(v->finish());
         layout.addView(toolbar,new LinearLayout.LayoutParams(-1,dp(56)));
         if("about".equals(page)){
             ScrollView scroll=new ScrollView(this);
             LinearLayout content=new LinearLayout(this);content.setOrientation(LinearLayout.VERTICAL);content.setPadding(dp(20),dp(24),dp(20),dp(24));
             TextView title=new TextView(this);title.setText("OpenFlickbase");title.setTextSize(23);content.addView(title);
-            TextView details=new TextView(this);details.setText("Version 0.3.0\n\nA local film library and player.\n\nBased on Just (Video) Player by moneytoo and contributors. Playback by AndroidX Media3.\n\nMovie metadata from Stremio Cinemeta; artwork from MetaHub and its sources. No account or API key required. Only the cleaned title is sent for matching. Your video and subtitles stay on your device.");
+            TextView details=new TextView(this);details.setText("Version "+BuildConfig.VERSION_NAME+"\n\nA local film library and player.\n\nBased on Just (Video) Player by moneytoo and contributors. Playback by AndroidX Media3.\n\nMovie metadata from Stremio Cinemeta; artwork from MetaHub and its sources. No account or API key required. Only the cleaned title is sent for matching. Your video and subtitles stay on your device.");
             details.setTextSize(14);details.setLineSpacing(dp(4),1);content.addView(details);scroll.addView(content);layout.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
         }else{
             FrameLayout container=new FrameLayout(this);container.setId(R.id.settings);
@@ -170,8 +171,7 @@ public class SettingsActivity extends AppCompatActivity {
             super.onViewCreated(view,savedInstanceState);
             getListView().setPadding(0,0,0,16);
             getListView().setClipToPadding(false);
-            getListView().setAlpha(0f);getListView().setTranslationY(12f);
-            getListView().animate().alpha(1f).translationY(0f).setDuration(230).start();
+            FlickMotion.enter(getListView(),FlickTheme.motion(requireContext()));
         }
 
         LinkedHashMap<String, String> getLanguages() {

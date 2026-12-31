@@ -21,10 +21,13 @@
             android:layout_height="match_parent"
             android:scaleType="fitXY"/>
 
-        <ProgressBar android:id="@id/exo_buffering"
+        <com.google.android.material.progressindicator.CircularProgressIndicator android:id="@id/exo_buffering"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:indeterminate="true"
+            app:indicatorColor="?attr/colorPrimary"
+            app:indicatorSize="40dp"
+            app:trackThickness="3dp"
             android:layout_gravity="center"/>
 
         <TextView android:id="@id/exo_error_message"

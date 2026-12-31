@@ -22,14 +22,17 @@ final class FilmArtwork {
         @Override protected int sizeOf(String key, Bitmap bitmap) { return bitmap.getByteCount(); }
     };
     static void load(Context context, ImageView view, String local, String tmdbPath, String video, boolean wide) {
+        load(context,view,local,tmdbPath,video,wide,()->{});
+    }
+    static void load(Context context,ImageView view,String local,String tmdbPath,String video,boolean wide,Runnable done){
         String key = local + "|" + tmdbPath + "|" + video + "|" + wide;
         view.animate().cancel();
         view.setAlpha(1f);
         view.setTag(key);
         view.setImageDrawable(null);
         Bitmap cached = MEMORY.get(key);
-        if (cached != null) { view.setImageBitmap(cached); return; }
-        if (local.isEmpty() && tmdbPath.isEmpty() && video.isEmpty()) return;
+        if (cached != null) { view.setImageBitmap(cached); done.run();return; }
+        if (local.isEmpty() && tmdbPath.isEmpty() && video.isEmpty()) {done.run();return;}
         Context app = context.getApplicationContext();
         IO.execute(() -> {
             Bitmap result = null;
@@ -50,10 +53,10 @@ final class FilmArtwork {
                     if (key.equals(view.getTag())) {
                         view.setAlpha(0f);
                         view.setImageBitmap(ready);
-                        view.animate().alpha(1f).setDuration(180).start();
+                        view.animate().alpha(1f).setDuration(180).start();done.run();
                     }
                 });
-            }
+            }else view.post(()->{if(key.equals(view.getTag()))done.run();});
         });
     }
     private static Bitmap fromLocal(Context c, Uri uri, int target) throws Exception {

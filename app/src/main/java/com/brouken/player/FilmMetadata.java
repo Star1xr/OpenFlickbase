@@ -55,6 +55,15 @@ final class FilmMetadata {
         if(meta==null)throw new java.io.IOException("No metadata");
         return meta;
     }
+    static JSONArray genres(JSONObject data){
+        JSONArray result=new JSONArray();java.util.LinkedHashSet<String> names=new java.util.LinkedHashSet<>();
+        JSONArray raw=data.optJSONArray("genres");if(raw==null)raw=data.optJSONArray("genre");
+        if(raw!=null)for(int i=0;i<raw.length();i++){String genre=raw.optString(i,"").trim();if(!genre.isEmpty()&&genre.length()<=45)names.add(genre);}
+        for(String name:names)result.put(name);return result;
+    }
+    static List<String> genreList(JSONObject film){
+        List<String> out=new ArrayList<>();JSONArray array=genres(film);for(int i=0;i<array.length();i++)out.add(array.optString(i));return out;
+    }
     static String image(JSONObject data,String field) {
         String url=data.optString(field,"");
         if(url.startsWith("https://images.metahub.space/poster/small/"))url=url.replace("/poster/small/","/poster/medium/");
@@ -73,7 +82,7 @@ final class FilmMetadata {
         HttpURLConnection conn=(HttpURLConnection)new URL(BASE+path).openConnection();
         conn.setInstanceFollowRedirects(false);conn.setConnectTimeout(12000);conn.setReadTimeout(12000);
         conn.setRequestProperty("Accept","application/json");
-        conn.setRequestProperty("User-Agent","OpenFlickbase/0.2.0");
+        conn.setRequestProperty("User-Agent","OpenFlickbase/0.4.0");
         try{
             if(conn.getResponseCode()!=200)throw new java.io.IOException("Metadata unavailable: "+conn.getResponseCode());
             try(InputStream in=conn.getInputStream();ByteArrayOutputStream out=new ByteArrayOutputStream()){

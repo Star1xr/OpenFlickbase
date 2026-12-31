@@ -105,7 +105,7 @@ jobs:
           test -x "$apksigner"
           "$apksigner" verify --verbose --print-certs dist/OpenFlickbase-arm64.apk | tee dist/SIGNING.txt
           expected="3efb5a30e9934780fd95aa69518d2c58bd3b4d9fbf8654dfc71d26abbf485695"
-          actual="$(awk -F': ' '/Signer #1 certificate SHA-256 digest:/ {print $2}' dist/SIGNING.txt | tr '[:upper:]' '[:lower:]')"
+          actual="$(awk '/certificate SHA-256 digest:/ {print $NF}' dist/SIGNING.txt | tr '[:upper:]' '[:lower:]' | sort -u)"
           if [[ "$actual" != "$expected" ]]; then
             echo "::error::APK signing certificate is not the permanent OpenFlickbase certificate."
             exit 1

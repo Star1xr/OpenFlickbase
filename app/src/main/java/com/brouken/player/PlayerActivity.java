@@ -231,6 +231,7 @@ public class PlayerActivity extends Activity {
         mPrefs = new Prefs(this);
         Utils.setOrientation(this, mPrefs.orientation);
 
+        FlickTheme.apply(this,true);
         super.onCreate(savedInstanceState);
         if (Build.VERSION.SDK_INT == 28 && Build.MANUFACTURER.equalsIgnoreCase("xiaomi") &&
                 (Build.DEVICE.equalsIgnoreCase("oneday") || Build.DEVICE.equalsIgnoreCase("once"))) {
@@ -666,7 +667,7 @@ public class PlayerActivity extends Activity {
         });
 
         exoSubtitle.setOnLongClickListener(v -> {
-            startActivityForResult(new Intent(this,SettingsActivity.class).putExtra("page","subtitles"), REQUEST_SETTINGS);
+            FlickDialogs.subtitles(this,()->{mPrefs.loadUserPreferences();updateSubtitleStyle(this);resetHideCallbacks();});
             return true;
         });
 
@@ -713,9 +714,11 @@ public class PlayerActivity extends Activity {
                 Utils.toggleSystemUi(PlayerActivity.this, playerView, visibility == View.VISIBLE);
                 if (visibility == View.VISIBLE) {
                     View center = controlView.findViewById(R.id.exo_center_controls);
-                    center.animate().cancel();center.setScaleX(.94f);center.setScaleY(.94f);
-                    center.animate().scaleX(1f).scaleY(1f).setDuration(180)
-                        .setInterpolator(new android.view.animation.DecelerateInterpolator()).start();
+                    if(FlickMotion.enabled(FlickTheme.motion(PlayerActivity.this))){
+                        center.animate().cancel();center.setScaleX(.94f);center.setScaleY(.94f);
+                        center.animate().scaleX(1f).scaleY(1f).setDuration(FlickMotion.duration(FlickTheme.motion(PlayerActivity.this)))
+                            .setInterpolator(FlickMotion.curve(FlickTheme.motion(PlayerActivity.this))).start();
+                    }
                     titleView.animate().cancel();titleView.setTranslationY(-Utils.dpToPx(5));
                     titleView.animate().translationY(0).setDuration(180).start();
                     // Because when using dpad controls, focus resets to first item in bottom controls bar
