@@ -98,10 +98,10 @@
       android:layout_marginStart="20dp"
       android:layout_marginEnd="20dp"
       app:bar_height="4dp"
-      app:played_color="?attr/colorPrimary"
+      app:played_color="#C5D6FF"
       app:buffered_color="#99B5BBC1"
       app:unplayed_color="#55777C86"
-      app:scrubber_color="?attr/colorPrimary"
+      app:scrubber_color="#C5D6FF"
       app:bar_gravity="bottom"
       app:touch_target_height="@dimen/exo_styled_progress_touch_target_height"
       app:scrubber_enabled_size="@dimen/exo_styled_progress_enabled_thumb_size"
@@ -144,14 +144,11 @@
         style="@style/ExoStyledControls.Button.Center.PlayPause"
         android:background="@drawable/flickbase_play_button"/>
 
-    <com.google.android.material.progressindicator.CircularProgressIndicator android:id="@+id/loading"
+    <ProgressBar android:id="@+id/loading"
         style="?android:attr/progressBarStyle"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        app:indicatorColor="?attr/colorPrimary"
-        app:indicatorSize="40dp"
-        app:trackThickness="3dp"
-        android:indeterminate="true"
+        android:indeterminateTint="#C5D6FF"
         android:visibility="gone"/>
 
     <include layout="@layout/exo_player_control_ffwd_button" />

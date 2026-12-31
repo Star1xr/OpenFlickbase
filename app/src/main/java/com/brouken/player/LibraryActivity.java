@@ -37,7 +37,6 @@ import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
 import androidx.recyclerview.widget.GridLayoutManager;
 import androidx.drawerlayout.widget.DrawerLayout;
-import com.google.android.material.navigation.NavigationView;
 import com.google.android.material.appbar.MaterialToolbar;
 import com.google.android.material.progressindicator.LinearProgressIndicator;
 import androidx.recyclerview.widget.RecyclerView;
@@ -48,6 +47,7 @@ public final class LibraryActivity extends AppCompatActivity {
     private int BG,PANEL,TEXT,MUTE,ACCENT,ON_ACCENT;
     private static final int ADD = 901, ART = 902, SUB = 903;
     private String selected;
+    private String lastRenderedSelected;
     private LinearLayout root;
     private FrameLayout scene;
     private DrawerLayout drawer;
@@ -69,29 +69,26 @@ public final class LibraryActivity extends AppCompatActivity {
         drawer = new DrawerLayout(this);
         scene = new FrameLayout(this); scene.setBackgroundColor(BG);
         drawer.addView(scene, new DrawerLayout.LayoutParams(-1,-1));
-        NavigationView navigation = new NavigationView(this);
-        navigation.setBackground(shape(PANEL,28));navigation.setClipToOutline(true);
-        DrawerLayout.LayoutParams navParams = new DrawerLayout.LayoutParams(dp(Math.min(300,Math.max(220,getResources().getConfiguration().screenWidthDp*.53f))),-1,Gravity.START);
-        navParams.topMargin=dp(12);navParams.bottomMargin=dp(12);navParams.leftMargin=dp(6);drawer.addView(navigation,navParams);
-        LinearLayout navHeader=vertical(); navHeader.setPadding(dp(20),dp(24),dp(20),dp(16));
-        navHeader.addView(label("OpenFlickbase",20,TEXT,true));
-        navigation.addHeaderView(navHeader);
-        navigation.getMenu().add(0,1,0,"Library").setIcon(R.drawable.flickbase_library);
-        navigation.getMenu().add(0,2,1,"Appearance").setIcon(R.drawable.flickbase_palette);
-        navigation.getMenu().add(0,4,3,"Settings").setIcon(R.drawable.flickbase_settings);
-        navigation.getMenu().add(0,5,4,"Subtitle appearance").setIcon(R.drawable.flickbase_subtitles);
-        navigation.getMenu().add(0,6,5,"About").setIcon(R.drawable.flickbase_info);
-        navigation.setNavigationItemSelectedListener(item -> {
-            int id=item.getItemId(); drawer.closeDrawer(Gravity.START);
-            if(id==1){selected=null;genre="";render(true);}
-            else if(id==2)FlickDialogs.theme(this);
-            else if(id==5)FlickDialogs.subtitles(this,null);
-            else if(id==6)FlickDialogs.about(this);
-            else openSettings("settings");
-            return true;
-        });
-        drawer.addDrawerListener(new DrawerLayout.SimpleDrawerListener(){
-            @Override public void onDrawerOpened(View view){FlickMotion.enter(navHeader,FlickTheme.motion(LibraryActivity.this));}
+        // A real drawer child, not an outlined NavigationView. The latter can
+        // clip its own menu away on older Android implementations.
+        FrameLayout navigation=new FrameLayout(this);
+        navigation.setBackground(shape(PANEL,26));
+        navigation.setElevation(dp(12));navigation.setClickable(true);
+        DrawerLayout.LayoutParams navParams=new DrawerLayout.LayoutParams(dp(Math.min(300,Math.max(220,getResources().getConfiguration().screenWidthDp*.53f))),-1,Gravity.START);
+        drawer.addView(navigation,navParams);drawer.setScrimColor(0x66000000);
+        ScrollView menuScroll=new ScrollView(this);menuScroll.setFillViewport(false);
+        navigation.addView(menuScroll,new FrameLayout.LayoutParams(-1,-1));
+        LinearLayout menu=vertical();menu.setPadding(dp(10),dp(24),dp(10),dp(20));menuScroll.addView(menu);
+        TextView name=label("OpenFlickbase",20,TEXT,true);name.setPadding(dp(14),dp(10),dp(10),dp(18));menu.addView(name);
+        drawerRow(menu,"Library",R.drawable.flickbase_library,()->{selected=null;genre="";render(true);});
+        drawerRow(menu,"Appearance",R.drawable.flickbase_palette,()->FlickDialogs.theme(this));
+        drawerRow(menu,"Settings",R.drawable.flickbase_settings,()->openSettings("settings"));
+        drawerRow(menu,"Subtitles",R.drawable.flickbase_subtitles,()->FlickDialogs.subtitles(this,null));
+        drawerRow(menu,"About",R.drawable.flickbase_info,()->FlickDialogs.about(this));
+        ViewCompat.setOnApplyWindowInsetsListener(navigation,(v,insets)->{
+            androidx.core.graphics.Insets bars=insets.getInsets(WindowInsetsCompat.Type.systemBars()|WindowInsetsCompat.Type.displayCutout());
+            v.setPadding(bars.left,bars.top,0,bars.bottom);
+            return WindowInsetsCompat.CONSUMED;
         });
         setContentView(drawer);
     }
@@ -99,6 +96,16 @@ public final class LibraryActivity extends AppCompatActivity {
     @Override protected void onSaveInstanceState(Bundle out) { out.putString("selected", selected); out.putString("genre",genre);out.putInt("sort",sort); super.onSaveInstanceState(out); }
     @Override public void onBackPressed() {
         if(drawer.isDrawerOpen(Gravity.START)){drawer.closeDrawer(Gravity.START);} else if (selected != null) { selected = null; render(true); } else super.onBackPressed();
+    }
+
+    private void drawerRow(LinearLayout menu,String text,int icon,Runnable action){
+        MaterialButton row=(MaterialButton)button(text,false,()->{
+            drawer.closeDrawer(Gravity.START);drawer.postDelayed(action,180);
+        });
+        row.setBackgroundTintList(ColorStateList.valueOf(PANEL));row.setTextColor(TEXT);row.setIconResource(icon);
+        row.setIconTint(ColorStateList.valueOf(TEXT));row.setIconGravity(MaterialButton.ICON_GRAVITY_START);row.setIconPadding(dp(16));
+        row.setGravity(Gravity.START|Gravity.CENTER_VERTICAL);row.setTextSize(14);row.setCornerRadius(dp(20));
+        LinearLayout.LayoutParams params=new LinearLayout.LayoutParams(-1,dp(52));params.bottomMargin=dp(4);menu.addView(row,params);
     }
 
     private int dp(float n) { return Math.round(n * getResources().getDisplayMetrics().density); }
@@ -130,16 +137,15 @@ public final class LibraryActivity extends AppCompatActivity {
         if (film == null) selected = null;
         root = vertical(); root.setBackgroundColor(BG);
         int motionStyle=FlickTheme.motion(this);
+        boolean screenChanged=!java.util.Objects.equals(lastRenderedSelected,selected);
+        lastRenderedSelected=selected;
+        animate=animate&&screenChanged;
         if (animate && motionStyle==0 && FlickMotion.enabled(motionStyle) && scene.getChildCount() > 0) {
             androidx.transition.Transition motion=selected!=null?new MaterialSharedAxis(MaterialSharedAxis.X,true):new MaterialFadeThrough();
             motion.setDuration(260L);TransitionManager.beginDelayedTransition(scene,motion);
         }
         scene.removeAllViews();
         scene.addView(root,new FrameLayout.LayoutParams(-1,-1));
-        if(selected==null && FlickTheme.effect(this)>0){
-            FlickEffects overlay=new FlickEffects(this,FlickTheme.effect(this));
-            scene.addView(overlay,new FrameLayout.LayoutParams(-1,-1));
-        }
         ViewCompat.setOnApplyWindowInsetsListener(root, (v, insets) -> {
             androidx.core.graphics.Insets bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() | WindowInsetsCompat.Type.displayCutout());
             v.setPadding(bars.left, bars.top, bars.right, bars.bottom);
@@ -154,7 +160,7 @@ public final class LibraryActivity extends AppCompatActivity {
         toolbar.setTitle("OpenFlickbase"); toolbar.setTitleTextColor(TEXT);
         toolbar.setNavigationIcon(R.drawable.flickbase_menu);
         toolbar.setNavigationContentDescription("Open navigation");
-        toolbar.setNavigationOnClickListener(v -> drawer.openDrawer(Gravity.START));
+        toolbar.setNavigationOnClickListener(v -> drawer.openDrawer(Gravity.START,true));
         toolbar.getMenu().add(0,11,0,"Sort").setIcon(R.drawable.flickbase_sort).setShowAsAction(android.view.MenuItem.SHOW_AS_ACTION_ALWAYS);
         toolbar.getMenu().add(0,12,1,"Appearance").setIcon(R.drawable.flickbase_palette).setShowAsAction(android.view.MenuItem.SHOW_AS_ACTION_ALWAYS);
         toolbar.getMenu().add(0,13,2,"Add film").setIcon(R.drawable.flickbase_add).setShowAsAction(android.view.MenuItem.SHOW_AS_ACTION_ALWAYS);
@@ -250,7 +256,7 @@ public final class LibraryActivity extends AppCompatActivity {
             long duration=f.optLong("duration"), position=f.optLong("position");
             h.track.setVisibility(duration>0 && position>0? View.VISIBLE:View.INVISIBLE);
             h.track.setProgressCompat(duration<=0?0:(int)(1000*Math.min(1f,position/(float)duration)),false);
-            FlickMotion.enter(h.itemView,FlickTheme.motion(LibraryActivity.this));
+            h.itemView.animate().cancel();h.itemView.setAlpha(1);h.itemView.setScaleX(1);h.itemView.setScaleY(1);h.itemView.setTranslationX(0);h.itemView.setTranslationY(0);
             h.itemView.setOnClickListener(v -> {selected=f.optString("uri"); render(true); if(f.optString("imdbId").isEmpty() && f.optString("localArt").isEmpty() && autoAttempted.add(selected)) matchFilm(f,f.optString("title"),true);});
         }
         @Override public int getItemCount(){return films.size();}

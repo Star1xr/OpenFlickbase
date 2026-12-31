@@ -2,7 +2,7 @@
 
 An Android movie library built on [Just (Video) Player](https://github.com/moneytoo/Player). Add a video from your device, find its artwork, and come back to it later without moving the file.
 
-Playback uses the original Media3/ExoPlayer engine. The library and player use Material 3. Change the color palette, light or dark mode, and optional library effects from the Appearance panel.
+Playback uses the original Media3/ExoPlayer engine. The library and player use Material 3. Change the color palette, light or dark mode, and menu transitions from the Appearance panel.
 
 ## Features
 
@@ -32,4 +32,4 @@ The GitHub Actions workflow builds the ARM64 test APK on pushes to master and on
 
 ## Credits and license
 
-OpenFlickbase is a fork of Just (Video) Player by [moneytoo](https://github.com/moneytoo) and its contributors. Read the original [LICENSE](LICENSE). Media3, FFmpeg and the other bundled dependencies retain their own licenses. The color families and library effect ideas are inspired by [ZalithLauncher2](https://github.com/ZalithLauncher/ZalithLauncher2); the effects here use original Android Canvas code.
+OpenFlickbase is a fork of Just (Video) Player by [moneytoo](https://github.com/moneytoo) and its contributors. Read the original [LICENSE](LICENSE). Media3, FFmpeg and the other bundled dependencies retain their own licenses. The color families and menu transition ideas are inspired by [ZalithLauncher2](https://github.com/ZalithLauncher/ZalithLauncher2).

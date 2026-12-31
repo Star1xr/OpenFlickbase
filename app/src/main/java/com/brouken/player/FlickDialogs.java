@@ -36,21 +36,20 @@ final class FlickDialogs {
         }l.addView(group);
     }
     static void theme(Activity a){
-        SharedPreferences pref=FlickTheme.prefs(a);int[] choices={FlickTheme.palette(a),FlickTheme.mode(a),FlickTheme.effect(a),FlickTheme.motion(a)};
+        SharedPreferences pref=FlickTheme.prefs(a);int[] choices={FlickTheme.palette(a),FlickTheme.mode(a),FlickTheme.motion(a)};
         LinearLayout body=column(a);MaterialCardView sample=new MaterialCardView(a);sample.setRadius(dp(a,22));sample.setCardElevation(0);sample.setCardBackgroundColor(FlickTheme.panel(a));
         FrameLayout scene=new FrameLayout(a);sample.addView(scene,new FrameLayout.LayoutParams(-1,-1));
         TextView title=new TextView(a);title.setText("OpenFlickbase");title.setTextSize(22);title.setGravity(Gravity.CENTER);title.setTextColor(FlickTheme.onSurface(a));scene.addView(title,new FrameLayout.LayoutParams(-1,-1));
-        FlickEffects effects=new FlickEffects(a,choices[2]);scene.addView(effects,new FrameLayout.LayoutParams(-1,-1));body.addView(sample,new LinearLayout.LayoutParams(-1,dp(a,108)));
+        body.addView(sample,new LinearLayout.LayoutParams(-1,dp(a,108)));
         heading(a,body,"Color");chips(a,body,FlickTheme.PALETTES,choices[0],FlickTheme.SWATCHES,i->{choices[0]=i;sample.setCardBackgroundColor(FlickTheme.SWATCHES[i]);title.setTextColor(android.graphics.Color.BLACK);});
         heading(a,body,"Appearance");chips(a,body,FlickTheme.MODES,choices[1],null,i->choices[1]=i);
-        heading(a,body,"Menu transitions");chips(a,body,FlickTheme.MOTIONS,choices[3],null,i->{choices[3]=i;FlickMotion.enter(sample,i);});
-        heading(a,body,"Library effects");chips(a,body,FlickTheme.EFFECTS,choices[2],null,i->{choices[2]=i;effects.setEffect(i);});
+        heading(a,body,"Menu transitions");chips(a,body,FlickTheme.MOTIONS,choices[2],null,i->{choices[2]=i;FlickMotion.enter(sample,i);});
         new MaterialAlertDialogBuilder(a).setTitle("Appearance").setView(scroll(a,body)).setNegativeButton("Cancel",null)
-                .setPositiveButton("Apply",(d,i)->{pref.edit().putInt("flickPalette",choices[0]).putInt("flickMode",choices[1]).putInt("flickEffect",choices[2]).putInt("flickMotion",choices[3]).apply();a.recreate();}).show();
+                .setPositiveButton("Apply",(d,i)->{pref.edit().putInt("flickPalette",choices[0]).putInt("flickMode",choices[1]).remove("flickEffect").putInt("flickMotion",choices[2]).apply();a.recreate();}).show();
     }
     static void about(Activity a){
         new MaterialAlertDialogBuilder(a).setTitle("OpenFlickbase "+BuildConfig.VERSION_NAME)
-            .setMessage("A library for films stored on your device.\n\nBased on Just (Video) Player by moneytoo and contributors. Plays video using AndroidX Media3. Film data comes from Cinemeta; artwork from MetaHub.\n\nTheme effects are independently implemented, inspired by ZalithLauncher2.")
+            .setMessage("A library for films stored on your device.\n\nBased on Just (Video) Player by moneytoo and contributors. Plays video using AndroidX Media3. Film data comes from Cinemeta; artwork from MetaHub.\n\nMenu transitions are inspired by ZalithLauncher2.")
             .setPositiveButton("Close",null).show();
     }
     static void subtitles(Activity a,Runnable changed){
