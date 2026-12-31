@@ -1,5 +1,5 @@
 package com.brouken.player;
-public class FlickNameTest {
+public class FilmNameTest {
     private static void expect(boolean okay, String name) { if(!okay) throw new AssertionError(name); }
     public static void main(String... ignored) {
         String[] files={"Spider-Man.Brand.New.Day.Extended.Cut.2026.1080p.NF.WEB-DL.MULTi.DDP5.1-AAC5.1.AV1.mkv","SpiderMan_Brand_New_Day_TR.mkv","The.Matrix.1999.1080p.BluRay.x264.mkv","1917.mkv"};
