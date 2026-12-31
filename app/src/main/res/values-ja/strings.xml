@@ -41,7 +41,7 @@
     <string name="pref_general_header">全般</string>
     <string name="pref_decoder_priority">優先するデコーダー</string>
     <string name="video_orientation_system">端末の向き</string>
-    <string name="pref_dangerous_header">危険 ⚠️</string>
+    <string name="pref_dangerous_header">危険</string>
     <string name="pref_language_audio">デフォルトの音声トラック</string>
     <string name="pref_language_track_default">メディアファイルのデフォルト</string>
     <string name="pref_dangerous_warning">このカテゴリのオプションを切り替えると、対応するコンテンツの再生が中断される場合があります</string>

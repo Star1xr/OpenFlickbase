@@ -27,7 +27,7 @@
     <string name="pref_skip_silence">Preskočiť ticho</string>
     <string name="pref_repeat_toggle">Prepínač opakovania</string>
     <string name="pref_file_access">Prístup k súborom</string>
-    <string name="pref_dangerous_header">Nebezpečné ⚠️</string>
+    <string name="pref_dangerous_header">Nebezpečné</string>
     <string name="pref_captioning_preferences">Predvoľby pre titulky</string>
     <string name="pref_decoder_priority">Priorita dekodéra</string>
     <string name="pref_language_track_device">Jazyky zariadenia</string>

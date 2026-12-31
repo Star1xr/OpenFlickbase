@@ -45,7 +45,7 @@
     <string name="pref_language_audio">Standardna audio traka</string>
     <string name="pref_language_track_default">Standardni</string>
     <string name="pref_language_track_device">Jezik uređaja</string>
-    <string name="pref_dangerous_header">Opasno ⚠️</string>
+    <string name="pref_dangerous_header">Opasno</string>
     <string name="pref_dangerous_warning">Mijenjanje opcija u ovoj kategoriji može prekinuti reprodukciju uobičajeno kompatibilnog sadržaja</string>
     <string name="pref_subtitle_style_embedded">Ugrađeni stilovi</string>
     <string name="pref_subtitle_style_embedded_on">Primijeni ugrađene stilove titlova</string>

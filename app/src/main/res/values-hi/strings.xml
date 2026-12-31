@@ -30,7 +30,7 @@
     <string name="button_rotate">घुमाएँ</string>
     <string name="button_pip">पिक्चर इन पिक्चर</string>
     <string name="pref_file_access">फ़ाइल पहुँच</string>
-    <string name="pref_dangerous_header">खतरनाक ⚠️</string>
+    <string name="pref_dangerous_header">खतरनाक</string>
     <string name="pref_file_access_auto">ऑटो</string>
     <string name="pref_dangerous_warning">इस श्रेणी में विकल्प बदलने से सामान्य रूप से कंपेटीबल सामग्री का प्लेबैक बाधित हो सकता है</string>
     <string name="pref_shortcuts_header">शार्टकटस</string>

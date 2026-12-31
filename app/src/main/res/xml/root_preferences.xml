@@ -38,7 +38,7 @@
 
     </PreferenceCategory>
 
-    <PreferenceCategory app:key="subtitleSection" app:title="Subtitle appearance">
+    <PreferenceCategory app:key="subtitleSection" app:title="Subtitles">
 
         <SwitchPreferenceCompat
             app:key="subtitleStyleEmbedded"
@@ -54,12 +54,12 @@
             android:summaryOff="@string/pref_subtitle_style_bold_off"
             app:title="@string/pref_subtitle_style_bold" />
 
-        <SeekBarPreference app:key="subtitleSize" app:title="Text size (%)" app:min="60" android:max="160"
+        <SeekBarPreference app:key="subtitleSize" app:title="Text size" app:min="60" android:max="160"
             app:defaultValue="100" app:seekBarIncrement="5" app:showSeekBarValue="true" app:updatesContinuously="true"/>
         <ListPreference app:key="subtitleColor" app:title="Text color" app:entries="@array/flickbase_subtitle_color" app:entryValues="@array/flickbase_subtitle_color_values" app:defaultValue="white" app:useSimpleSummaryProvider="true"/>
         <ListPreference app:key="subtitleBackground" app:title="Text background" app:entries="@array/flickbase_subtitle_background" app:entryValues="@array/flickbase_subtitle_background_values" app:defaultValue="none" app:useSimpleSummaryProvider="true"/>
         <ListPreference app:key="subtitleEdge" app:title="Text edge" app:entries="@array/flickbase_subtitle_edge" app:entryValues="@array/flickbase_subtitle_edge_values" app:defaultValue="outline" app:useSimpleSummaryProvider="true"/>
-        <SeekBarPreference app:key="subtitleBottom" app:title="Distance from bottom (%)" app:min="0" android:max="20"
+        <SeekBarPreference app:key="subtitleBottom" app:title="Vertical position" app:min="0" android:max="20"
             app:defaultValue="5" app:showSeekBarValue="true" app:updatesContinuously="true"/>
 
     </PreferenceCategory>

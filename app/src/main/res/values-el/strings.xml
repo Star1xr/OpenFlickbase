@@ -42,7 +42,7 @@
     <string name="pref_decoder_priority_only_device">Μόνο αποκωδικοποιητές συσκευής</string>
     <string name="pref_decoder_priority_prefer_device">Προτίμηση αποκωδικοποιητών συσκευής (προεπιλογή)</string>
     <string name="video_orientation_system">Προσανατολισμός συσκευής</string>
-    <string name="pref_dangerous_header">Επικίνδυνες ⚠️</string>
+    <string name="pref_dangerous_header">Επικίνδυνες</string>
     <string name="pref_dangerous_warning">Η εναλλαγή των επιλογών σε αυτήν την κατηγορία ενδέχεται να διακόψει την αναπαραγωγή κανονικά συμβατού περιεχομένου</string>
     <string name="pref_language_audio">Προεπιλεγμένο κομμάτι ήχου</string>
     <string name="pref_language_track_device">Γλώσσες συσκευής</string>

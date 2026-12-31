@@ -289,7 +289,7 @@ public final class LibraryActivity extends AppCompatActivity {
         LinearLayout content=vertical();scroll.addView(content,new ScrollView.LayoutParams(-1,-2));root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
         int w=getResources().getConfiguration().screenWidthDp;
         FrameLayout banner=new FrameLayout(this);banner.setBackgroundColor(PANEL);
-        content.addView(banner,new LinearLayout.LayoutParams(-1,dp(Math.min(280,Math.max(150,w*.36f)))));
+        content.addView(banner,new LinearLayout.LayoutParams(-1,dp(Math.min(210,Math.max(130,w*.28f)))));
         ImageView bg=new ImageView(this);bg.setScaleType(ImageView.ScaleType.CENTER_CROP);banner.addView(bg,new FrameLayout.LayoutParams(-1,-1));
         FilmArtwork.load(this,bg,"",f.optString("backdrop"),f.optString("uri"),true);
         View lowerShade=new View(this);lowerShade.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,new int[]{0x00000000,0x11000000,0xBF111216}));banner.addView(lowerShade,new FrameLayout.LayoutParams(-1,-1));

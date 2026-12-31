@@ -42,7 +42,7 @@
     <string name="pref_decoder_priority_prefer_app">偏好应用解码器</string>
     <string name="pref_decoder_priority_only_device">仅使用设备解码器</string>
     <string name="video_orientation_system">设备方向</string>
-    <string name="pref_dangerous_header">危险 ⚠️</string>
+    <string name="pref_dangerous_header">危险</string>
     <string name="pref_dangerous_warning">切换此类别中的选项可能会破坏正常兼容内容的播放</string>
     <string name="pref_language_audio">默认音轨</string>
     <string name="pref_language_track_device">设备语言</string>

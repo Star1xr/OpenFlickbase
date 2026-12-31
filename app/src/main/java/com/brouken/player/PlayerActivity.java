@@ -343,8 +343,8 @@ public class PlayerActivity extends Activity {
 
         playerView.setShowNextButton(false);
         playerView.setShowPreviousButton(false);
-        playerView.setShowFastForwardButton(true);
-        playerView.setShowRewindButton(true);
+        playerView.setShowFastForwardButton(false);
+        playerView.setShowRewindButton(false);
 
         playerView.setRepeatToggleModes(Player.REPEAT_MODE_ONE);
 
@@ -452,17 +452,17 @@ public class PlayerActivity extends Activity {
         titleView.setPadding(titleViewPaddingHorizontal, titleViewPaddingVertical, titleViewPaddingHorizontal, titleViewPaddingVertical);
         titleView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
         titleView.setTypeface(android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL));
-        titleView.setCompoundDrawablesWithIntrinsicBounds(launchIntent.hasExtra(FilmStore.EXTRA_FILM_TITLE)?R.drawable.flickbase_library:R.drawable.flickbase_back,0,0,0);
+        titleView.setCompoundDrawablesWithIntrinsicBounds(R.drawable.flickbase_back,0,0,0);
         titleView.setCompoundDrawablePadding(Utils.dpToPx(12));
         titleView.setOnClickListener(v -> finish());
-        titleView.setContentDescription(launchIntent.hasExtra(FilmStore.EXTRA_FILM_TITLE)?"Return to library":"Back");
+        titleView.setContentDescription("Back");
         titleView.setMinHeight(Utils.dpToPx(48));
         titleView.setVisibility(View.GONE);
         titleView.setMaxLines(1);
         titleView.setEllipsize(TextUtils.TruncateAt.END);
         titleView.setTextDirection(View.TEXT_DIRECTION_LOCALE);
         centerView.addView(titleView);
-        LinearLayout topActions=new LinearLayout(this);topActions.setOrientation(LinearLayout.HORIZONTAL);topActions.setGravity(Gravity.CENTER_VERTICAL|Gravity.END);
+        LinearLayout topActions=new LinearLayout(this);topActions.setOrientation(LinearLayout.HORIZONTAL);topActions.setGravity(Gravity.CENTER_VERTICAL|Gravity.END);topActions.setBackgroundResource(R.drawable.flickbase_player_group);topActions.setPadding(Utils.dpToPx(2),0,Utils.dpToPx(2),0);
         FrameLayout.LayoutParams topParams=new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,Utils.dpToPx(48),Gravity.TOP|Gravity.END);
         topParams.rightMargin=Utils.dpToPx(10);centerView.addView(topActions,topParams);
 
@@ -636,14 +636,6 @@ public class PlayerActivity extends Activity {
 
         findViewById(R.id.delete).setOnClickListener(view -> askDeleteMedia());
 
-        findViewById(R.id.next).setOnClickListener(view -> {
-            if (!isTvBox && mPrefs.askScope) {
-                askForScope(false, true);
-            } else {
-                skipToNext();
-            }
-        });
-
         exoPlayPause.setOnClickListener(view -> dispatchPlayPause());
 
         // Prevent double tap actions in controller
@@ -685,13 +677,14 @@ public class PlayerActivity extends Activity {
 
         final HorizontalScrollView horizontalScrollView = (HorizontalScrollView) getLayoutInflater().inflate(R.layout.controls, null);
         final LinearLayout controls = horizontalScrollView.findViewById(R.id.controls);
+        controls.setBackgroundResource(R.drawable.flickbase_player_group);controls.setPadding(Utils.dpToPx(2),0,Utils.dpToPx(2),0);
 
         // Track controls across the top; fit, rotation and PiP remain at the bottom.
         final TextView speed=createSpeedControl();
         speed.setContentDescription("Playback speed");speed.setOnClickListener(v->{
             if(player!=null)FlickDialogs.speed(this,player.getPlaybackParameters().speed,value->{if(player!=null){player.setPlaybackSpeed(value);speed.setText(String.format(java.util.Locale.US,"%s×",value==1f?"1":Float.toString(value)));resetHideCallbacks();}});
         });
-        LinearLayout.LayoutParams speedParams=new LinearLayout.LayoutParams(Utils.dpToPx(48),Utils.dpToPx(40));speedParams.setMarginEnd(Utils.dpToPx(4));topActions.addView(speed,speedParams);
+        LinearLayout.LayoutParams speedParams=new LinearLayout.LayoutParams(Utils.dpToPx(48),Utils.dpToPx(40));speedParams.setMarginEnd(0);topActions.addView(speed,speedParams);
         decoratePlayerAction(exoSubtitle);decoratePlayerAction(exoSettings);
         exoSettings.setImageResource(R.drawable.flickbase_audio);
         exoSettings.setContentDescription("Audio tracks");
@@ -2267,9 +2260,7 @@ public class PlayerActivity extends Activity {
 
     void setEndControlsVisible(boolean visible) {
         final int deleteVisible = (visible && haveMedia && (mPrefs.mediaUri == null || FilmStore.get(this, mPrefs.mediaUri.toString()) == null) && Utils.isDeletable(this, mPrefs.mediaUri)) ? View.VISIBLE : View.INVISIBLE;
-        final int nextVisible = (visible && haveMedia && !getIntent().hasExtra(FilmStore.EXTRA_FILM_TITLE) && (nextUri != null || (mPrefs.askScope && !isTvBox))) ? View.VISIBLE : View.INVISIBLE;
         findViewById(R.id.delete).setVisibility(deleteVisible);
-        findViewById(R.id.next).setVisibility(nextVisible);
     }
 
     void askDeleteMedia() {
@@ -2311,10 +2302,10 @@ public class PlayerActivity extends Activity {
         try{
             MaterialButton speed=new MaterialButton(this);speed.setText("1×");speed.setAllCaps(false);speed.setTextSize(12);speed.setTextColor(Color.WHITE);
             speed.setMinWidth(0);speed.setMinHeight(0);speed.setInsetTop(0);speed.setInsetBottom(0);speed.setPadding(0,0,0,0);
-            speed.setCornerRadius(Utils.dpToPx(20));speed.setBackgroundTintList(ColorStateList.valueOf(0xb326303e));return speed;
+            speed.setCornerRadius(Utils.dpToPx(8));speed.setBackgroundTintList(ColorStateList.valueOf(Color.TRANSPARENT));speed.setRippleColor(ColorStateList.valueOf(0x00ffffff));return speed;
         }catch(RuntimeException error){
             TextView speed=new TextView(this);speed.setText("1×");speed.setTextColor(Color.WHITE);speed.setGravity(Gravity.CENTER);
-            GradientDrawable bg=new GradientDrawable();bg.setColor(0xb326303e);bg.setCornerRadius(Utils.dpToPx(20));speed.setBackground(bg);return speed;
+            speed.setBackgroundColor(Color.TRANSPARENT);return speed;
         }
     }
 
@@ -2354,8 +2345,7 @@ public class PlayerActivity extends Activity {
 
     private void decoratePlayerAction(ImageButton button){
         if(button==null)return;
-        GradientDrawable fill=new GradientDrawable();fill.setColor(0x55313d4c);fill.setCornerRadius(Utils.dpToPx(18));
-        button.setBackground(new RippleDrawable(ColorStateList.valueOf(0x44ffffff),fill,null));
+        button.setBackgroundColor(Color.TRANSPARENT);button.setImageTintList(ColorStateList.valueOf(Color.WHITE));
     }
 
     private void dispatchPlayPause() {

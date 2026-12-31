@@ -42,7 +42,7 @@
     <string name="pref_decoder_priority_only_device">Décodeurs d\'appareils uniquement</string>
     <string name="pref_decoder_priority_prefer_device">Préférer les décodeurs de l’appareil (par défaut)</string>
     <string name="video_orientation_system">Orientation de l’appareil</string>
-    <string name="pref_dangerous_header">Dangereux ⚠️</string>
+    <string name="pref_dangerous_header">Dangereux</string>
     <string name="pref_dangerous_warning">Le changement d\'option dans cette catégorie peut interrompre la lecture d\'un contenu normalement compatible</string>
     <string name="pref_language_audio">Piste audio par défaut</string>
     <string name="pref_language_track_device">Langues de l\'appareil</string>

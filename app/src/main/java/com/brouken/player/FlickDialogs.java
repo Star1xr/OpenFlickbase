@@ -15,7 +15,6 @@ import androidx.media3.ui.SubtitleView;
 import com.google.android.material.card.MaterialCardView;
 import com.google.android.material.button.MaterialButton;
 import com.google.android.material.button.MaterialButtonToggleGroup;
-import com.google.android.material.bottomsheet.BottomSheetDialog;
 import com.google.android.material.chip.Chip;
 import com.google.android.material.chip.ChipGroup;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
@@ -68,21 +67,32 @@ final class FlickDialogs {
         body.addView(sample,new LinearLayout.LayoutParams(-1,dp(a,108)));
         heading(a,body,"Color palette");paletteGrid(a,body,choices[0],i->{choices[0]=i;sample.setCardBackgroundColor(FlickTheme.SWATCHES[i]);title.setTextColor(android.graphics.Color.BLACK);});
         heading(a,body,"Appearance");segmented(a,body,FlickTheme.MODES,choices[1],i->choices[1]=i);
-        heading(a,body,"Menu transitions");chips(a,body,FlickTheme.MOTIONS,choices[2],null,i->{choices[2]=i;FlickMotion.enter(sample,i);});
+        heading(a,body,"Menu transitions");TextView motionNote=new TextView(a);motionNote.setTextSize(12);motionNote.setTextColor(FlickTheme.muted(a));body.addView(motionNote);
+        String[] explanations={"Moves between screens with a soft fade.","Expands and settles past its resting size.","Drops slightly, then rebounds.","Slides horizontally without fading.","Changes size without bouncing.","Only changes opacity.","No transition."};
+        motionNote.setText(explanations[choices[2]]);
+        chips(a,body,FlickTheme.MOTIONS,choices[2],null,i->{choices[2]=i;motionNote.setText(explanations[i]);FlickMotion.enter(sample,i);});
         FlickMotion.show(new MaterialAlertDialogBuilder(a).setTitle("Appearance").setView(scroll(a,body)).setNegativeButton("Cancel",null)
                 .setPositiveButton("Apply",(d,i)->{pref.edit().putInt("flickPalette",choices[0]).putInt("flickMode",choices[1]).remove("flickEffect").putInt("flickMotion",choices[2]).apply();a.recreate();}).create(),a);
     }
     interface SpeedChange {void set(float value);}
     static void speed(Activity a,float current,SpeedChange change){
-        LinearLayout body=column(a);
-        heading(a,body,"Playback speed");
-        TextView value=new TextView(a);value.setTextSize(27);value.setGravity(Gravity.CENTER);value.setText(String.format(java.util.Locale.US,"%.2f×",current));body.addView(value);
+        LinearLayout body=column(a);body.setPadding(dp(a,22),dp(a,8),dp(a,22),dp(a,8));
+        TextView value=new TextView(a);value.setTextSize(25);value.setGravity(Gravity.CENTER);
+        value.setText(String.format(java.util.Locale.US,"%.2f×",current));body.addView(value);
         Slider slider=new Slider(a);slider.setValueFrom(.25f);slider.setValueTo(2f);slider.setStepSize(.25f);
-        slider.setValue(Math.max(.25f,Math.min(2f,Math.round(current*4)/4f)));body.addView(slider);
+        slider.setValue(Math.max(.25f,Math.min(2f,Math.round(current*4)/4f)));body.addView(slider,new LinearLayout.LayoutParams(-1,dp(a,46)));
         slider.addOnChangeListener((view,v,user)->{if(user){value.setText(String.format(java.util.Locale.US,"%.2f×",v));change.set(v);}});
-        chips(a,body,new String[]{"0.5×","1×","1.5×","2×"},Math.min(3,Math.max(0,(int)Math.round(current*2)-1)),null,i->{float v=.5f*(i+1);slider.setValue(v);value.setText(String.format(java.util.Locale.US,"%.2f×",v));change.set(v);});
-        MaterialButton done=new MaterialButton(a);done.setText("Done");body.addView(done,new LinearLayout.LayoutParams(-1,dp(a,48)));
-        BottomSheetDialog sheet=new BottomSheetDialog(a);sheet.setContentView(body);done.setOnClickListener(v->sheet.dismiss());FlickMotion.show(sheet,a);
+        LinearLayout shortcuts=new LinearLayout(a);shortcuts.setGravity(Gravity.CENTER);body.addView(shortcuts);
+        for(float preset:new float[]{.5f,1f,1.5f,2f}){
+            MaterialButton button=new MaterialButton(a);button.setText(preset==1?"1×":Float.toString(preset)+"×");button.setTextSize(12);button.setAllCaps(false);
+            button.setMinWidth(0);button.setInsetTop(0);button.setInsetBottom(0);button.setPadding(0,0,0,0);button.setCornerRadius(dp(a,9));
+            button.setBackgroundTintList(android.content.res.ColorStateList.valueOf(FlickTheme.panel(a)));button.setTextColor(FlickTheme.onSurface(a));
+            LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,dp(a,38),1);lp.setMargins(dp(a,3),0,dp(a,3),0);shortcuts.addView(button,lp);
+            button.setOnClickListener(v->{slider.setValue(preset);value.setText(String.format(java.util.Locale.US,"%.2f×",preset));change.set(preset);});
+        }
+        androidx.appcompat.app.AlertDialog popup=new MaterialAlertDialogBuilder(a).setTitle("Playback speed").setView(body).setPositiveButton("Done",null).create();
+        FlickMotion.show(popup,a);
+        if(popup.getWindow()!=null)popup.getWindow().setLayout(dp(a,Math.min(340,a.getResources().getConfiguration().screenWidthDp-32)),android.view.ViewGroup.LayoutParams.WRAP_CONTENT);
     }
     static void about(Activity a){
         FlickMotion.show(new MaterialAlertDialogBuilder(a).setTitle("OpenFlickbase "+BuildConfig.VERSION_NAME)

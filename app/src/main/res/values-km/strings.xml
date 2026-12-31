@@ -32,7 +32,7 @@
     <string name="pref_file_access">អាក់សេសឯកសារ</string>
     <string name="pref_file_access_auto">ស្វ័យប្រវត្តិ</string>
     <string name="mediastore_empty">រកឯកសារវីដេអូមិនឃើញទេ</string>
-    <string name="pref_dangerous_header">គ្រោះថ្នាក់ ⚠️</string>
+    <string name="pref_dangerous_header">គ្រោះថ្នាក់</string>
     <string name="pref_shortcuts_header">ផ្លូវកាត់</string>
     <string name="pref_captioning_preferences">ចំណូលចិត្តអក្សររត់</string>
     <string name="pref_decoder_priority">អាទិភាពវិកូដការី</string>

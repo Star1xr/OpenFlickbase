@@ -45,7 +45,7 @@
     <string name="pref_language_audio">المسار الصوتي الافتراضي</string>
     <string name="pref_language_track_default">الافتراضي</string>
     <string name="pref_dangerous_warning">قد يؤدي تبديل الخيارات في هذه الفئة إلى تعطيل تشغيل المحتوى المتوافق عادة</string>
-    <string name="pref_dangerous_header">خطير ⚠️</string>
+    <string name="pref_dangerous_header">خطير</string>
     <string name="mediastore_empty">لم يتم العثور على ملفات فيديو</string>
     <string name="pref_subtitle_style_embedded">الأساليب المدمجة</string>
     <string name="pref_subtitle_style_embedded_on">تطبيق أساليب الترجمة المدمجة</string>

@@ -7,6 +7,7 @@ import android.content.Context;
 import android.view.View;
 import android.view.animation.AccelerateDecelerateInterpolator;
 import android.view.animation.DecelerateInterpolator;
+import android.view.animation.BounceInterpolator;
 import android.view.animation.OvershootInterpolator;
 import android.view.animation.Interpolator;
 
@@ -18,8 +19,8 @@ final class FlickMotion {
     static boolean enabled(int mode){return mode!=6&&(android.os.Build.VERSION.SDK_INT<26||ValueAnimator.areAnimatorsEnabled());}
     static Interpolator curve(int mode){
         switch(mode){
-            case 1:return new OvershootInterpolator(.48f);
-            case 2:return new OvershootInterpolator(.85f);
+            case 1:return new OvershootInterpolator(1.0f);
+            case 2:return new BounceInterpolator();
             case 3:return new DecelerateInterpolator(2f);
             case 4:return new AccelerateDecelerateInterpolator();
             default:return new DecelerateInterpolator(1.3f);
@@ -32,9 +33,10 @@ final class FlickMotion {
         if(!enabled(mode))return;
         float d=view.getResources().getDisplayMetrics().density;
         // Only the explicit Fade option uses opacity as its main animation.
-        if(mode==1){view.setTranslationX(direction*d*26);}
-        else if(mode==2){view.setTranslationY(d*17);view.setScaleX(.985f);view.setScaleY(.985f);}
-        else if(mode==3||mode==0)view.setTranslationX(direction*d*32);
+        if(mode==1){view.setScaleX(.89f);view.setScaleY(.89f);}
+        else if(mode==2){view.setTranslationY(-direction*d*18);}
+        else if(mode==3)view.setTranslationX(direction*d*36);
+        else if(mode==0){view.setTranslationX(direction*d*18);view.setAlpha(.65f);}
         else if(mode==4){view.setScaleX(.94f);view.setScaleY(.94f);}
         else if(mode==5)view.setAlpha(0);
         view.animate().alpha(1).scaleX(1).scaleY(1).translationX(0).translationY(0)

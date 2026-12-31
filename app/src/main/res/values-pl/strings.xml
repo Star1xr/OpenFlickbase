@@ -30,7 +30,7 @@
     <string name="pref_framerate_matching_on">Dopasuj częstotliwość odświeżania obrazu do liczby klatek</string>
     <string name="pref_framerate_matching">Automatyczne dopasowanie liczby klatek</string>
     <string name="pref_decoder_priority">Kolejność dekodowania</string>
-    <string name="pref_dangerous_header">Niebezpieczne ⚠️</string>
+    <string name="pref_dangerous_header">Niebezpieczne</string>
     <string name="pref_decoder_priority_only_device">Tylko sprzętowe dekodery</string>
     <string name="pref_dangerous_warning">Przełączanie opcji w tej kategorii może przerwać odtwarzanie normalnie zgodnej zawartości</string>
     <string name="pref_language_track_device">Języki urządzenia</string>

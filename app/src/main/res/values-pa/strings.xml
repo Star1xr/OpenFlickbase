@@ -22,7 +22,7 @@
     <string name="pref_file_access">ਫਾਈਲ ਐਕਸੈਸ</string>
     <string name="pref_file_access_auto">ਆਟੋ</string>
     <string name="mediastore_empty">ਕੋਈ ਇੰਡੈਕਸਡ ਵੀਡੀਓ ਫਾਈਲਾਂ ਨਹੀਂ ਮਿਲੀਆਂ। ਦਿੱਤੇ ਗਏ ਸਟੋਰੇਜ ਵਿੱਚ ਵੀਡੀਓ ਫਾਈਲਾਂ ਤੱਕ ਪਹੁੰਚ ਕਰਨ ਲਈ, ਸਿਸਟਮ ਸੈਟਿੰਗਾਂ ਵਿੱਚ ਆਟੋਮੈਟਿਕ ਮੀਡੀਆ ਸਕੈਨਿੰਗ ਨੂੰ ਸਮਰੱਥ ਬਣਾਓ।</string>
-    <string name="pref_dangerous_header">ਖ਼ਤਰਨਾਕ ⚠️</string>
+    <string name="pref_dangerous_header">ਖ਼ਤਰਨਾਕ</string>
     <string name="pref_shortcuts_header">ਸ਼ਾਰਟਕਟ</string>
     <string name="pref_dangerous_warning">ਇਸ ਸ਼੍ਰੇਣੀ ਵਿੱਚ ਵਿਕਲਪ ਬਦਲਣਾ ਆਮ ਤੌਰ \'ਤੇ ਅਨੁਕੂਲ ਕੰਟੈਂਟ ਦੇ ਪਲੇਬੈਕ ਨੂੰ ਬੰਦ ਕਰ ਸਕਦਾ ਹੈ</string>
     <string name="pref_captioning_preferences">ਕੈਪਸ਼ਨਿੰਗ ਤਰਜੀਹਾਂ</string>

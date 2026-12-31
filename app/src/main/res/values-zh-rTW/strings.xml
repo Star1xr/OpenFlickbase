@@ -36,7 +36,7 @@
     <string name="pref_file_access">檔案存取</string>
     <string name="pref_file_access_auto">自動</string>
     <string name="mediastore_empty">找不到影片檔案</string>
-    <string name="pref_dangerous_header">實驗性 ⚠️</string>
+    <string name="pref_dangerous_header">實驗性</string>
     <string name="pref_dangerous_warning">變更這個類別中的項目可能會導致播放異常</string>
     <string name="pref_shortcuts_header">捷徑</string>
     <string name="pref_captioning_preferences">字幕設定</string>

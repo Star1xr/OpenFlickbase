@@ -42,7 +42,7 @@
     <string name="video_orientation_system">Seguir orientação do dispostivo</string>
     <string name="pref_repeat_toggle">Ativar/desativar repetição</string>
     <string name="pref_captioning_preferences">Preferências de legenda</string>
-    <string name="pref_dangerous_header">Perigoso ⚠️</string>
+    <string name="pref_dangerous_header">Perigoso</string>
     <string name="pref_language_audio">Faixa de áudio padrão</string>
     <string name="pref_language_track_device">Idiomas do dispositivo</string>
     <string name="pref_language_track_default">Padrão</string>
