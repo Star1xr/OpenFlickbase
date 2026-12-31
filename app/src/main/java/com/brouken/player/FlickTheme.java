@@ -17,10 +17,12 @@ final class FlickTheme {
     static final int[] SWATCHES={0xff4cafd6,0xff9fa8da,0xffe8734d,0xffbe789d,0xff83a9ae,0xffb2ab59,0xff9b9b9d,0xff65a75b};
     private static final int[] DARK={R.style.FlickPalette_GlacierDark,0,R.style.FlickPalette_EmberDark,R.style.FlickPalette_RoseDark,R.style.FlickPalette_MistDark,R.style.FlickPalette_FieldDark,R.style.FlickPalette_AshDark,R.style.FlickPalette_DawnDark};
     private static final int[] LIGHT={R.style.FlickPalette_GlacierLight,0,R.style.FlickPalette_EmberLight,R.style.FlickPalette_RoseLight,R.style.FlickPalette_MistLight,R.style.FlickPalette_FieldLight,R.style.FlickPalette_AshLight,R.style.FlickPalette_DawnLight};
+    private static final int DEFAULT_PALETTE=0; // Glacier
+    private static final int DEFAULT_MOTION=1; // Spring
     static SharedPreferences prefs(Context c){return PreferenceManager.getDefaultSharedPreferences(c);}
-    static int palette(Context c){return Math.max(0,Math.min(PALETTES.length-1,prefs(c).getInt("flickPalette",0)));}
+    static int palette(Context c){return Math.max(0,Math.min(PALETTES.length-1,prefs(c).getInt("flickPalette",DEFAULT_PALETTE)));}
     static int mode(Context c){return Math.max(0,Math.min(MODES.length-1,prefs(c).getInt("flickMode",0)));}
-    static int motion(Context c){return Math.max(0,Math.min(MOTIONS.length-1,prefs(c).getInt("flickMotion",0)));}
+    static int motion(Context c){return Math.max(0,Math.min(MOTIONS.length-1,prefs(c).getInt("flickMotion",DEFAULT_MOTION)));}
     static boolean dark(Context c){return mode(c)==0||(mode(c)==2&&(c.getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK)==Configuration.UI_MODE_NIGHT_YES);}
     static void apply(Activity a,boolean player){
         boolean dark=player||dark(a);
