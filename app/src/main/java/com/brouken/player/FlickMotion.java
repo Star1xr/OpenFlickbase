@@ -28,9 +28,10 @@ final class FlickMotion {
     }
     static long duration(int mode){return mode==1||mode==2?315:mode==6?0:265;}
     static void enter(View view,int mode){enter(view,mode,1);}
-    static void enter(View view,int mode,int direction){
+    static void enter(View view,int mode,int direction){enter(view,mode,direction,null);}
+    static void enter(View view,int mode,int direction,Runnable done){
         view.animate().cancel();view.setAlpha(1);view.setScaleX(1);view.setScaleY(1);view.setTranslationX(0);view.setTranslationY(0);
-        if(!enabled(mode))return;
+        if(!enabled(mode)){if(done!=null)done.run();return;}
         float d=view.getResources().getDisplayMetrics().density;
         // Only the explicit Fade option uses opacity as its main animation.
         if(mode==1){view.setScaleX(.89f);view.setScaleY(.89f);}
@@ -40,7 +41,22 @@ final class FlickMotion {
         else if(mode==4){view.setScaleX(.94f);view.setScaleY(.94f);}
         else if(mode==5)view.setAlpha(0);
         view.animate().alpha(1).scaleX(1).scaleY(1).translationX(0).translationY(0)
-                .setDuration(duration(mode)).setInterpolator(curve(mode)).start();
+                .setDuration(duration(mode)).setInterpolator(curve(mode)).withEndAction(done).start();
+    }
+    /** Keep the departing view attached until its entire exit finishes. */
+    static void exit(View view,int mode,int direction,Runnable done){
+        view.animate().cancel();
+        if(!enabled(mode)){done.run();return;}
+        float d=view.getResources().getDisplayMetrics().density;
+        float scale=mode==1?.89f:mode==4?.94f:1f;
+        float x=mode==0?-direction*d*18:mode==3?-direction*d*36:0;
+        float y=mode==2?direction*d*18:0;
+        // Reverse the entry curve: settle/anticipate before moving out.
+        Interpolator entrance=curve(mode);
+        Interpolator reverse=t->1f-entrance.getInterpolation(1f-t);
+        view.animate().scaleX(scale).scaleY(scale).translationX(x).translationY(y)
+            .alpha(mode==5||mode==0?0f:1f).setDuration(duration(mode))
+            .setInterpolator(reverse).withEndAction(done).start();
     }
     static void activity(Activity a){
         int mode=FlickTheme.motion(a);a.overridePendingTransition(enabled(mode)?ENTER[mode]:0,enabled(mode)?EXIT[mode]:0);

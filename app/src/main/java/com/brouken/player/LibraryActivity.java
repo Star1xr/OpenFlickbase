@@ -6,12 +6,10 @@ import com.google.android.material.button.MaterialButton;
 import com.google.android.material.card.MaterialCardView;
 import com.google.android.material.chip.Chip;
 import com.google.android.material.chip.ChipGroup;
-import com.google.android.material.transition.MaterialSharedAxis;
 import com.google.android.material.floatingactionbutton.ExtendedFloatingActionButton;
 import com.google.android.material.textfield.TextInputLayout;
 import com.google.android.material.textfield.TextInputEditText;
 import com.google.android.material.progressindicator.CircularProgressIndicator;
-import androidx.transition.TransitionManager;
 import android.content.Intent;
 import android.graphics.Color;
 import android.graphics.Typeface;
@@ -53,6 +51,12 @@ public final class LibraryActivity extends AppCompatActivity {
     private String lastRenderedGenre;
     private int lastRenderedSort=-1;
     private LinearLayout root;
+    private FrameLayout filmContent;
+    private TextView filmCount;
+    private ChipGroup genreTabs;
+    private boolean screenTransition,pendingRender,pendingAnimate;
+    private boolean initialRender;
+
     private FrameLayout scene;
     private DrawerLayout drawer;
     private String genre="";
@@ -76,7 +80,8 @@ public final class LibraryActivity extends AppCompatActivity {
         // A real drawer child, not an outlined NavigationView. The latter can
         // clip its own menu away on older Android implementations.
         FrameLayout navigation=new FrameLayout(this);
-        navigation.setBackground(shape(PANEL,26));
+        GradientDrawable drawerShape=shape(PANEL,0);float radius=dp(26);
+        drawerShape.setCornerRadii(new float[]{0,0,radius,radius,radius,radius,0,0});navigation.setBackground(drawerShape);
         navigation.setElevation(dp(12));navigation.setClickable(true);
         DrawerLayout.LayoutParams navParams=new DrawerLayout.LayoutParams(dp(Math.min(300,Math.max(220,getResources().getConfiguration().screenWidthDp*.53f))),-1,Gravity.START);
         drawer.addView(navigation,navParams);drawer.setScrimColor(0x66000000);
@@ -104,7 +109,11 @@ public final class LibraryActivity extends AppCompatActivity {
 
     private void drawerRow(LinearLayout menu,String text,int icon,Runnable action){
         MaterialButton row=(MaterialButton)button(text,false,()->{
-            drawer.closeDrawer(Gravity.START);drawer.postDelayed(action,180);
+            if(!drawer.isDrawerVisible(Gravity.START)){action.run();return;}
+            DrawerLayout.SimpleDrawerListener listener=new DrawerLayout.SimpleDrawerListener(){
+                @Override public void onDrawerClosed(View view){drawer.removeDrawerListener(this);action.run();}
+            };
+            drawer.addDrawerListener(listener);drawer.closeDrawer(Gravity.START);
         });
         row.setBackgroundTintList(ColorStateList.valueOf(PANEL));row.setTextColor(TEXT);row.setIconResource(icon);
         row.setIconTint(ColorStateList.valueOf(TEXT));row.setIconGravity(MaterialButton.ICON_GRAVITY_START);row.setIconPadding(dp(16));
@@ -136,29 +145,49 @@ public final class LibraryActivity extends AppCompatActivity {
         LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-2, -2); p.setMarginEnd(dp(8)); l.addView(b,p);
     }
     private void render(boolean animate) {
-        if (isFinishing() || isDestroyed()) return;
-        JSONObject film = selected == null ? null : FilmStore.get(this, selected);
-        if (film == null) selected = null;
-        root = vertical(); root.setBackgroundColor(BG);
-        int motionStyle=FlickTheme.motion(this);
-        boolean screenChanged=!java.util.Objects.equals(lastRenderedSelected,selected);
-        boolean libraryChanged=selected==null&&(!java.util.Objects.equals(lastRenderedGenre,genre)||lastRenderedSort!=sort);
-        lastRenderedSelected=selected;lastRenderedGenre=genre;lastRenderedSort=sort;
-        animate=animate&&(screenChanged||libraryChanged);
-        if (animate && motionStyle==0 && FlickMotion.enabled(motionStyle) && scene.getChildCount() > 0) {
-            androidx.transition.Transition motion=new MaterialSharedAxis(MaterialSharedAxis.X,selected!=null||libraryChanged);
-            motion.setDuration(260L);TransitionManager.beginDelayedTransition(scene,motion);
+        if(isFinishing()||isDestroyed())return;
+        if(screenTransition){pendingRender=true;pendingAnimate|=animate;return;}
+        JSONObject film=selected==null?null:FilmStore.get(this,selected);
+        if(film==null)selected=null;
+        int mode=FlickTheme.motion(this);
+        boolean screenChanged=initialRender&&!java.util.Objects.equals(lastRenderedSelected,selected);
+        boolean filterChanged=initialRender&&selected==null&&lastRenderedSelected==null
+            &&(!java.util.Objects.equals(lastRenderedGenre,genre)||lastRenderedSort!=sort);
+        if(filterChanged&&filmContent!=null){
+            lastRenderedGenre=genre;lastRenderedSort=sort;
+            updateFilmContent(animate);return;
         }
-        scene.removeAllViews();
-        scene.addView(root,new FrameLayout.LayoutParams(-1,-1));
-        ViewCompat.setOnApplyWindowInsetsListener(root, (v, insets) -> {
-            androidx.core.graphics.Insets bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() | WindowInsetsCompat.Type.displayCutout());
-            v.setPadding(bars.left, bars.top, bars.right, bars.bottom);
-            return WindowInsetsCompat.CONSUMED;
+        if(animate&&screenChanged&&root!=null&&FlickMotion.enabled(mode)){
+            screenTransition=true;
+            final int direction=selected!=null?1:-1;
+            FlickMotion.exit(root,mode,direction,()->{
+                if(isFinishing()||isDestroyed()){screenTransition=false;return;}
+                buildScreen();
+                // Keep the new root attached through the full entrance as well.
+                pendingRender=false;pendingAnimate=false;
+                FlickMotion.enter(root,mode,direction,()->{
+                    screenTransition=false;
+                    boolean again=pendingRender,move=pendingAnimate;pendingRender=false;pendingAnimate=false;
+                    if(again)render(move);
+                });
+            });
+            return;
+        }
+        buildScreen();
+    }
+    private void buildScreen(){
+        JSONObject film=selected==null?null:FilmStore.get(this,selected);
+        if(film==null)selected=null;
+        root=vertical();root.setBackgroundColor(BG);
+        filmContent=null;filmCount=null;genreTabs=null;
+        lastRenderedSelected=selected;lastRenderedGenre=genre;lastRenderedSort=sort;initialRender=true;
+        scene.removeAllViews();scene.addView(root,new FrameLayout.LayoutParams(-1,-1));
+        ViewCompat.setOnApplyWindowInsetsListener(root,(v,insets)->{
+            androidx.core.graphics.Insets bars=insets.getInsets(WindowInsetsCompat.Type.systemBars()|WindowInsetsCompat.Type.displayCutout());
+            v.setPadding(bars.left,bars.top,bars.right,bars.bottom);return WindowInsetsCompat.CONSUMED;
         });
         ViewCompat.requestApplyInsets(root);
-        if (selected == null) library(); else detail(film);
-        if(animate && motionStyle!=0)FlickMotion.enter(root,motionStyle,selected!=null||libraryChanged?1:-1);
+        if(selected==null)library();else detail(film);
     }
     private void library() {
         MaterialToolbar toolbar=new MaterialToolbar(this);
@@ -177,30 +206,42 @@ public final class LibraryActivity extends AppCompatActivity {
         java.util.TreeSet<String> genres=new java.util.TreeSet<>(String.CASE_INSENSITIVE_ORDER);
         for(JSONObject f:allFilms)genres.addAll(FilmMetadata.genreList(f));
         if(!genre.isEmpty()&&!genres.contains(genre))genre="";
+        LinearLayout section=row();section.setPadding(dp(20),dp(6),dp(20),dp(8));
+        TextView heading=label("Library",24,TEXT,true);section.addView(heading,new LinearLayout.LayoutParams(0,-2,1));
+        filmCount=label("",13,MUTE,false);section.addView(filmCount);
+        root.addView(section);
+        if(!genres.isEmpty()){
+            android.widget.HorizontalScrollView strip=new android.widget.HorizontalScrollView(this);strip.setHorizontalScrollBarEnabled(false);
+            ChipGroup tabs=new ChipGroup(this);genreTabs=tabs;tabs.setSingleSelection(true);tabs.setSelectionRequired(true);tabs.setSingleLine(true);
+            tabs.setPadding(dp(12),0,dp(12),dp(4));java.util.List<String> names=new java.util.ArrayList<>();names.add("");names.addAll(genres);
+            for(String name:names){Chip chip=new Chip(this);chip.setId(View.generateViewId());chip.setText(name.isEmpty()?"All genres":name);chip.setTag(name);chip.setCheckable(true);tabs.addView(chip);chip.setChecked(name.equals(genre));chip.setOnClickListener(v->{if(!genre.equals(name)){genre=name;render(true);}});}
+            strip.addView(tabs);root.addView(strip);
+        }
+        filmContent=new FrameLayout(this);
+        root.addView(filmContent,new LinearLayout.LayoutParams(-1,0,1));
+        updateFilmContent(false);
+    }
+    private void updateFilmContent(boolean animate){
+        List<JSONObject> allFilms=FilmStore.list(this);
         List<JSONObject> films=new java.util.ArrayList<>(allFilms);
         if(!genre.isEmpty())films.removeIf(f->!FilmMetadata.genreList(f).contains(genre));
         if(sort==1)films.sort((a,b)->a.optString("title").compareToIgnoreCase(b.optString("title")));
         if(sort==2)films.sort((a,b)->b.optString("title").compareToIgnoreCase(a.optString("title")));
         if(sort==3)films.sort((a,b)->b.optString("year").compareTo(a.optString("year")));
         if(sort==4)films.sort((a,b)->a.optString("year","9999").compareTo(b.optString("year","9999")));
-        LinearLayout section=row();section.setPadding(dp(20),dp(6),dp(20),dp(8));
-        TextView heading=label("Library",24,TEXT,true);section.addView(heading,new LinearLayout.LayoutParams(0,-2,1));
-        TextView count=label(films.size()+(films.size()==1?" film":" films"),13,MUTE,false);section.addView(count);
-        root.addView(section);
-        if(!genres.isEmpty()){
-            android.widget.HorizontalScrollView strip=new android.widget.HorizontalScrollView(this);strip.setHorizontalScrollBarEnabled(false);
-            ChipGroup tabs=new ChipGroup(this);tabs.setSingleSelection(true);tabs.setSelectionRequired(true);tabs.setSingleLine(true);
-            tabs.setPadding(dp(12),0,dp(12),dp(4));java.util.List<String> names=new java.util.ArrayList<>();names.add("");names.addAll(genres);
-            for(String name:names){Chip chip=new Chip(this);chip.setId(View.generateViewId());chip.setText(name.isEmpty()?"All genres":name);chip.setCheckable(true);tabs.addView(chip);chip.setChecked(name.equals(genre));chip.setOnClickListener(v->{genre=name;render(true);});}
-            strip.addView(tabs);root.addView(strip);
+        filmCount.setText(films.size()+(films.size()==1?" film":" films"));
+        if(genreTabs!=null)for(int i=0;i<genreTabs.getChildCount();i++){
+            Chip chip=(Chip)genreTabs.getChildAt(i);
+            if(genre.equals(chip.getTag()))genreTabs.check(chip.getId());
         }
+        filmContent.removeAllViews();
         if(films.isEmpty()){
             LinearLayout empty=vertical();empty.setGravity(Gravity.CENTER);empty.setPadding(dp(24),dp(16),dp(24),dp(16));
             ImageView icon=new ImageView(this);icon.setImageResource(R.drawable.flickbase_library);icon.setColorFilter(ACCENT);empty.addView(icon,new LinearLayout.LayoutParams(dp(42),dp(42)));
             gap(empty,12);TextView title=label(allFilms.isEmpty()?"No films yet":"No films in this category",18,TEXT,true);title.setGravity(Gravity.CENTER);empty.addView(title);
             TextView copy=label(allFilms.isEmpty()?"Add a film from your device to get started.":"Choose another genre.",14,MUTE,false);copy.setGravity(Gravity.CENTER);empty.addView(copy);gap(empty,18);
             MaterialButton add=(MaterialButton)button(allFilms.isEmpty()?"Add film":"Clear filter",true,()->{if(allFilms.isEmpty())pick(ADD,"video/*");else{genre="";render(true);}});add.setIconResource(R.drawable.flickbase_add);empty.addView(add);
-            root.addView(empty,new LinearLayout.LayoutParams(-1,0,1));return;
+            filmContent.addView(empty,new FrameLayout.LayoutParams(-1,-1));if(animate)FlickMotion.enter(empty,FlickTheme.motion(this));return;
         }
         RecyclerView grid = new RecyclerView(this);
         int width = getResources().getConfiguration().screenWidthDp;
@@ -213,7 +254,8 @@ public final class LibraryActivity extends AppCompatActivity {
         add.setBackgroundTintList(ColorStateList.valueOf(ACCENT));add.setTextColor(ON_ACCENT);add.setIconTint(ColorStateList.valueOf(ON_ACCENT));
         add.setOnClickListener(v->pick(ADD,"video/*"));
         FrameLayout.LayoutParams fab=new FrameLayout.LayoutParams(-2,-2,Gravity.BOTTOM|Gravity.END);fab.setMargins(dp(16),0,dp(20),dp(16));libraryGrid.addView(add,fab);
-        root.addView(libraryGrid,new LinearLayout.LayoutParams(-1,0,1));
+        filmContent.addView(libraryGrid,new FrameLayout.LayoutParams(-1,-1));
+        if(animate)FlickMotion.enter(grid,FlickTheme.motion(this));
     }
     private void sortDialog(){
         String[] choices={"Date added","Title A–Z","Title Z–A","Year, newest first","Year, oldest first"};

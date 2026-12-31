@@ -92,7 +92,7 @@
 
   <com.brouken.player.CustomDefaultTimeBar android:id="@+id/exo_progress"
       android:layout_width="match_parent"
-      android:layout_height="@dimen/exo_styled_progress_layout_height"
+      android:layout_height="36dp"
       android:layout_gravity="bottom"
       android:layout_marginBottom="@dimen/exo_styled_progress_margin_bottom"
       android:layout_marginStart="20dp"
@@ -103,8 +103,8 @@
       app:unplayed_color="#88939DAA"
       app:scrubber_color="#C5D6FF"
       app:scrubber_drawable="@drawable/flickbase_seek_handle"
-      app:bar_gravity="bottom"
-      app:touch_target_height="@dimen/exo_styled_progress_touch_target_height"
+      app:bar_gravity="center"
+      app:touch_target_height="36dp"
       app:scrubber_enabled_size="@dimen/exo_styled_progress_enabled_thumb_size"
       app:scrubber_dragged_size="@dimen/exo_styled_progress_dragged_thumb_size"
       app:ad_marker_width="@dimen/marker_width"/>
@@ -123,24 +123,25 @@
 
   </LinearLayout>
 
-  <LinearLayout
+  <FrameLayout
       android:id="@+id/exo_center_controls"
-      android:layout_width="wrap_content"
+      android:layout_width="176dp"
       android:layout_height="wrap_content"
       android:layout_gravity="center"
       android:background="@android:color/transparent"
-      android:gravity="center"
-      android:padding="@dimen/exo_styled_controls_padding">
+      android:padding="0dp">
 
     <ImageButton android:id="@+id/delete"
         style="@style/ExoStyledControls.Button.Center.Secondary"
-        android:src="@drawable/exo_styled_controls_delete"/>
+        android:src="@drawable/exo_styled_controls_delete" android:layout_gravity="start|center_vertical"/>
 
     <com.brouken.player.FlickPlayButton android:id="@+id/exo_play_pause"
         style="@style/ExoStyledControls.Button.Center.PlayPause"
-        android:layout_width="76dp"
-        android:layout_height="60dp"
-        android:padding="14dp"
+        android:layout_width="52dp"
+        android:layout_height="52dp"
+        android:layout_margin="0dp"
+        android:layout_gravity="center"
+        android:padding="9dp"
         android:scaleType="centerInside"
         android:background="@drawable/flickbase_play_button" android:stateListAnimator="@null"/>
 
@@ -149,9 +150,10 @@
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:indeterminateTint="#C5D6FF"
+        android:layout_gravity="center"
         android:visibility="gone"/>
 
-  </LinearLayout>
+  </FrameLayout>
 
   <View android:id="@+id/exo_top"
       android:layout_width="match_parent"

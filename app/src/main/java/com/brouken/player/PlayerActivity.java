@@ -175,6 +175,7 @@ public class PlayerActivity extends Activity {
     private ImageButton buttonRotation;
     private ImageButton exoSettings;
     private ImageButton exoPlayPause;
+    private android.widget.PopupWindow playerDropdown;
     private ProgressBar loadingProgressBar;
     private PlayerControlView controlView;
     private CustomDefaultTimeBar timeBar;
@@ -682,14 +683,19 @@ public class PlayerActivity extends Activity {
         // Track controls across the top; fit, rotation and PiP remain at the bottom.
         final TextView speed=createSpeedControl();
         speed.setContentDescription("Playback speed");speed.setOnClickListener(v->{
-            if(player!=null)FlickDialogs.speed(this,player.getPlaybackParameters().speed,value->{if(player!=null){player.setPlaybackSpeed(value);speed.setText(String.format(java.util.Locale.US,"%s×",value==1f?"1":Float.toString(value)));resetHideCallbacks();}});
+            if(player!=null){
+                View content=FlickDialogs.speedContent(this,player.getPlaybackParameters().speed,value->{
+                    if(player!=null){player.setPlaybackSpeed(value);speed.setText(value==1f?"1×":Float.toString(value)+"×");}
+                });
+                showPlayerDropdown(speed,content,280);
+            }
         });
         LinearLayout.LayoutParams speedParams=new LinearLayout.LayoutParams(Utils.dpToPx(48),Utils.dpToPx(40));speedParams.setMarginEnd(0);topActions.addView(speed,speedParams);
         decoratePlayerAction(exoSubtitle);decoratePlayerAction(exoSettings);
         exoSettings.setImageResource(R.drawable.flickbase_audio);
         exoSettings.setContentDescription("Audio tracks");
-        exoSettings.setOnClickListener(v->showTrackPicker(C.TRACK_TYPE_AUDIO));
-        exoSubtitle.setOnClickListener(v->showTrackPicker(C.TRACK_TYPE_TEXT));
+        exoSettings.setOnClickListener(v->showTrackPicker(v,C.TRACK_TYPE_AUDIO));
+        exoSubtitle.setOnClickListener(v->showTrackPicker(v,C.TRACK_TYPE_TEXT));
         topActions.addView(exoSubtitle,new LinearLayout.LayoutParams(Utils.dpToPx(44),Utils.dpToPx(40)));
         topActions.addView(exoSettings,new LinearLayout.LayoutParams(Utils.dpToPx(44),Utils.dpToPx(40)));
         controls.addView(buttonAspectRatio);
@@ -807,6 +813,7 @@ public class PlayerActivity extends Activity {
 
     @Override
     public void onStop() {
+        if(playerDropdown!=null)playerDropdown.dismiss();
         super.onStop();
         alive = false;
         if (Build.VERSION.SDK_INT >= 31) {
@@ -2309,7 +2316,7 @@ public class PlayerActivity extends Activity {
         }
     }
 
-    private void showTrackPicker(int type){
+    private void showTrackPicker(View anchor,int type){
         if(player==null)return;
         List<String> names=new ArrayList<>();
         List<TrackSelectionOverride> options=new ArrayList<>();
@@ -2327,20 +2334,65 @@ public class PlayerActivity extends Activity {
             }
         }
         if(!text&&!hasOverrideType(type))selected=0;
-        com.google.android.material.dialog.MaterialAlertDialogBuilder builder=new com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
-            .setTitle(text?"Subtitles":"Audio tracks")
-            .setSingleChoiceItems(names.toArray(new String[0]),selected,(dialog,index)->{
+        LinearLayout rows=new LinearLayout(this);rows.setOrientation(LinearLayout.VERTICAL);
+        rows.setPadding(Utils.dpToPx(12),Utils.dpToPx(8),Utils.dpToPx(12),Utils.dpToPx(8));
+        TextView heading=new TextView(this);heading.setText(text?"Subtitles":"Audio tracks");heading.setTextColor(FlickTheme.onSurface(this));heading.setTextSize(16);
+        heading.setPadding(Utils.dpToPx(8),Utils.dpToPx(6),0,Utils.dpToPx(8));rows.addView(heading);
+        for(int i=0;i<names.size();i++){
+            final int index=i;
+            android.widget.RadioButton option=new android.widget.RadioButton(this);
+            option.setText(names.get(i));option.setTextSize(14);option.setTextColor(FlickTheme.onSurface(this));
+            option.setButtonTintList(ColorStateList.valueOf(FlickTheme.primary(this)));option.setChecked(i==selected);
+            option.setMinHeight(Utils.dpToPx(44));option.setPadding(0,0,Utils.dpToPx(8),0);
+            option.setGravity(Gravity.CENTER_VERTICAL);rows.addView(option,new LinearLayout.LayoutParams(-1,-2));
+            option.setOnClickListener(v->{
                 if(player!=null){
                     TrackSelectionParameters.Builder next=player.getTrackSelectionParameters().buildUpon()
                         .clearOverridesOfType(type).setTrackTypeDisabled(type,text&&index==0);
                     if(index>0)next.setOverrideForType(options.get(index));
                     player.setTrackSelectionParameters(next.build());
                 }
-                dialog.dismiss();resetHideCallbacks();
-            }).setNegativeButton("Close",null);
-        if(text)builder.setNeutralButton("Appearance",(dialog,index)->FlickDialogs.subtitles(this,()->{mPrefs.loadUserPreferences();updateSubtitleStyle(this);resetHideCallbacks();}));
-        else builder.setNeutralButton("Settings",(dialog,index)->startActivityForResult(new Intent(this,SettingsActivity.class),REQUEST_SETTINGS));
-        FlickMotion.show(builder.create(),this);
+                if(playerDropdown!=null)playerDropdown.dismiss();
+            });
+        }
+        TextView more=new TextView(this);more.setText(text?"Subtitle appearance":"Audio settings");more.setTextSize(14);
+        more.setTextColor(FlickTheme.primary(this));more.setGravity(Gravity.CENTER_VERTICAL);more.setPadding(Utils.dpToPx(8),0,Utils.dpToPx(8),0);
+        rows.addView(more,new LinearLayout.LayoutParams(-1,Utils.dpToPx(44)));
+        more.setOnClickListener(v->{
+            if(playerDropdown!=null)playerDropdown.dismiss();
+            if(text)FlickDialogs.subtitles(this,()->{mPrefs.loadUserPreferences();updateSubtitleStyle(this);resetHideCallbacks();});
+            else startActivityForResult(new Intent(this,SettingsActivity.class),REQUEST_SETTINGS);
+        });
+        showPlayerDropdown(anchor,rows,300);
+    }
+
+    /** Focusable dropdown with no full-screen scrim, clamped below its own button. */
+    private void showPlayerDropdown(View anchor,View content,int desiredWidth){
+        if(playerDropdown!=null)playerDropdown.dismiss();
+        android.graphics.Rect frame=new android.graphics.Rect();anchor.getWindowVisibleDisplayFrame(frame);
+        int[] location=new int[2];anchor.getLocationOnScreen(location);
+        int margin=Utils.dpToPx(8);
+        int width=Math.min(Utils.dpToPx(desiredWidth),Math.max(1,frame.width()-margin*2));
+        int below=Math.max(1,frame.bottom-location[1]-anchor.getHeight()-margin*2);
+        android.widget.ScrollView scroll=new android.widget.ScrollView(this);
+        scroll.setFillViewport(false);scroll.addView(content,new android.widget.ScrollView.LayoutParams(-1,-2));
+        content.measure(View.MeasureSpec.makeMeasureSpec(width,View.MeasureSpec.EXACTLY),View.MeasureSpec.makeMeasureSpec(0,View.MeasureSpec.UNSPECIFIED));
+        int height=Math.min(content.getMeasuredHeight(),Math.min(below,Utils.dpToPx(320)));
+        android.graphics.drawable.GradientDrawable bg=new android.graphics.drawable.GradientDrawable();
+        bg.setColor(FlickTheme.panel(this));bg.setCornerRadius(Utils.dpToPx(12));
+        android.widget.PopupWindow popup=new android.widget.PopupWindow(scroll,width,Math.max(1,height),true);
+        popup.setBackgroundDrawable(bg);popup.setOutsideTouchable(true);popup.setElevation(Utils.dpToPx(8));
+        popup.setInputMethodMode(android.widget.PopupWindow.INPUT_METHOD_NOT_NEEDED);
+        popup.setAnimationStyle(0);
+        playerDropdown=popup;
+        playerView.setControllerShowTimeoutMs(-1);
+        popup.setOnDismissListener(()->{if(playerDropdown==popup)playerDropdown=null;
+            if(playerView!=null)playerView.setControllerShowTimeoutMs(player!=null&&player.isPlaying()?CONTROLLER_TIMEOUT:-1);
+        });
+        int right=Math.min(frame.right-margin,Math.max(frame.left+width+margin,location[0]+anchor.getWidth()));
+        int x=right-location[0]-anchor.getWidth();
+        popup.showAsDropDown(anchor,x,margin,Gravity.END);
+        FlickMotion.enter(content,FlickTheme.motion(this));
     }
 
     private void decoratePlayerAction(ImageButton button){

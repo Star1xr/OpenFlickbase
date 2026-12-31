@@ -72,12 +72,12 @@ final class FlickDialogs {
         motionNote.setText(explanations[choices[2]]);
         chips(a,body,FlickTheme.MOTIONS,choices[2],null,i->{choices[2]=i;motionNote.setText(explanations[i]);FlickMotion.enter(sample,i);});
         FlickMotion.show(new MaterialAlertDialogBuilder(a).setTitle("Appearance").setView(scroll(a,body)).setNegativeButton("Cancel",null)
-                .setPositiveButton("Apply",(d,i)->{pref.edit().putInt("flickPalette",choices[0]).putInt("flickMode",choices[1]).remove("flickEffect").putInt("flickMotion",choices[2]).apply();a.recreate();}).create(),a);
+                .setPositiveButton("Apply",(d,i)->{pref.edit().putInt("flickPalette",choices[0]).putInt("flickMode",choices[1]).remove("flickEffect").putInt("flickMotion",choices[2]).apply();a.getWindow().getDecorView().postDelayed(a::recreate,FlickMotion.enabled(choices[2])?FlickMotion.duration(choices[2])+60:0);}).create(),a);
     }
     interface SpeedChange {void set(float value);}
-    static void speed(Activity a,float current,SpeedChange change){
+    static View speedContent(Activity a,float current,SpeedChange change){
         LinearLayout body=column(a);body.setPadding(dp(a,22),dp(a,8),dp(a,22),dp(a,8));
-        TextView value=new TextView(a);value.setTextSize(25);value.setGravity(Gravity.CENTER);
+        TextView value=new TextView(a);value.setTextColor(FlickTheme.onSurface(a));value.setTextSize(24);value.setGravity(Gravity.CENTER);
         value.setText(String.format(java.util.Locale.US,"%.2f×",current));body.addView(value);
         Slider slider=new Slider(a);slider.setValueFrom(.25f);slider.setValueTo(2f);slider.setStepSize(.25f);
         slider.setValue(Math.max(.25f,Math.min(2f,Math.round(current*4)/4f)));body.addView(slider,new LinearLayout.LayoutParams(-1,dp(a,46)));
@@ -90,9 +90,7 @@ final class FlickDialogs {
             LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,dp(a,38),1);lp.setMargins(dp(a,3),0,dp(a,3),0);shortcuts.addView(button,lp);
             button.setOnClickListener(v->{slider.setValue(preset);value.setText(String.format(java.util.Locale.US,"%.2f×",preset));change.set(preset);});
         }
-        androidx.appcompat.app.AlertDialog popup=new MaterialAlertDialogBuilder(a).setTitle("Playback speed").setView(body).setPositiveButton("Done",null).create();
-        FlickMotion.show(popup,a);
-        if(popup.getWindow()!=null)popup.getWindow().setLayout(dp(a,Math.min(340,a.getResources().getConfiguration().screenWidthDp-32)),android.view.ViewGroup.LayoutParams.WRAP_CONTENT);
+        return body;
     }
     static void about(Activity a){
         FlickMotion.show(new MaterialAlertDialogBuilder(a).setTitle("OpenFlickbase "+BuildConfig.VERSION_NAME)
