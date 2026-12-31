@@ -248,7 +248,7 @@ public final class LibraryActivity extends AppCompatActivity {
         }
         RecyclerView grid = new RecyclerView(this);
         int width = getResources().getConfiguration().screenWidthDp;
-        int columns = Math.max(2, Math.min(5, (width-24)/170));
+        int columns = Math.max(2, Math.min(4, (width-24)/235));
         grid.setLayoutManager(new GridLayoutManager(this,columns)); grid.setClipToPadding(false);
         grid.setPadding(dp(12),dp(5),dp(12),dp(88));
         grid.setAdapter(new Cards(films, columns));
@@ -276,6 +276,12 @@ public final class LibraryActivity extends AppCompatActivity {
             });
         }
     }
+    private TextView posterBadge(){
+        TextView badge=label("",11,Color.WHITE,true);
+        badge.setSingleLine(true);badge.setEllipsize(TextUtils.TruncateAt.END);
+        badge.setPadding(dp(7),dp(4),dp(7),dp(4));badge.setBackground(shape(0xdd101114,5));
+        return badge;
+    }
     private class Cards extends RecyclerView.Adapter<Cards.Holder> {
         final List<JSONObject> films; final int cols;
         Cards(List<JSONObject> f,int c){films=f;cols=c;}
@@ -292,21 +298,33 @@ public final class LibraryActivity extends AppCompatActivity {
             ImageView fallback=new ImageView(LibraryActivity.this);fallback.setImageResource(R.drawable.flickbase_library);fallback.setColorFilter(MUTE);poster.addView(fallback,new FrameLayout.LayoutParams(dp(28),dp(28),Gravity.CENTER));
             image.bringToFront();
             CircularProgressIndicator spinner=new CircularProgressIndicator(LibraryActivity.this);spinner.setIndeterminate(true);spinner.setIndicatorSize(dp(24));spinner.setTrackThickness(dp(2));poster.addView(spinner,new FrameLayout.LayoutParams(dp(28),dp(28),Gravity.CENTER));
-            TextView badge = label("",11,TEXT,true); badge.setPadding(dp(7),dp(4),dp(7),dp(4)); badge.setBackground(shape(0xc8101114,5));
+            TextView badge = posterBadge();
             FrameLayout.LayoutParams bp = new FrameLayout.LayoutParams(-2,-2,Gravity.BOTTOM|Gravity.START); bp.setMargins(dp(6),0,0,dp(6)); poster.addView(badge,bp);
             int width = getResources().getConfiguration().screenWidthDp - 24;
-            card.addView(poster,new LinearLayout.LayoutParams(-1,dp((width/(float)cols-12)*1.48f)));
-            TextView title = label("",14,TEXT,true); title.setMaxLines(2);title.setMinLines(2); title.setEllipsize(TextUtils.TruncateAt.END);
+            int cardWidth=Math.max(1,Math.round(width/(float)cols-12));
+            // Each tag has its own contrast surface, positioned over the top-right of the artwork.
+            LinearLayout tags=row();tags.setGravity(Gravity.END|Gravity.CENTER_VERTICAL);
+            TextView yearBadge=posterBadge(),genreBadge=posterBadge();
+            genreBadge.setMaxWidth(dp(Math.max(50,cardWidth-69)));
+            tags.addView(yearBadge,new LinearLayout.LayoutParams(-2,-2));
+            LinearLayout.LayoutParams genreParams=new LinearLayout.LayoutParams(-2,-2);genreParams.setMarginStart(dp(4));tags.addView(genreBadge,genreParams);
+            FrameLayout.LayoutParams tagParams=new FrameLayout.LayoutParams(-2,-2,Gravity.TOP|Gravity.END);
+            tagParams.setMargins(dp(6),dp(6),dp(6),0);poster.addView(tags,tagParams);
+            card.addView(poster,new LinearLayout.LayoutParams(-1,dp(cardWidth*1.48f)));
+            TextView title = label("",14,TEXT,true);title.setSingleLine(true);title.setMaxLines(1);title.setEllipsize(TextUtils.TruncateAt.END);
             title.setPadding(dp(10),0,dp(10),0);
             LinearLayout.LayoutParams tp = new LinearLayout.LayoutParams(-1,-2); tp.topMargin=dp(9); card.addView(title,tp);
-            TextView sub = label("",12,MUTE,false);sub.setPadding(dp(10),0,dp(10),0);sub.setMaxLines(1);sub.setEllipsize(TextUtils.TruncateAt.END);card.addView(sub);
             LinearProgressIndicator track=new LinearProgressIndicator(LibraryActivity.this);track.setTrackThickness(dp(3));track.setTrackCornerRadius(dp(2));track.setIndicatorColor(ACCENT);track.setMax(1000);
             LinearLayout.LayoutParams pr=new LinearLayout.LayoutParams(-1,dp(5));pr.topMargin=dp(7);pr.setMargins(dp(10),dp(7),dp(10),0);card.addView(track,pr);
-            return new Holder(frame,image,badge,title,sub,track,spinner,fallback);
+            return new Holder(frame,image,badge,title,yearBadge,genreBadge,track,spinner,fallback);
         }
         @Override public void onBindViewHolder(Holder h,int pos) {
             JSONObject f = films.get(pos);
-            h.title.setText(f.optString("title")); java.util.List<String> tags=FilmMetadata.genreList(f);String year=f.optString("year");h.sub.setText(year+(tags.isEmpty()?"":(year.isEmpty()?"":"  ·  ")+tags.get(0)));
+            String filmTitle=f.optString("title");h.title.setText(filmTitle);h.itemView.setContentDescription(filmTitle);
+            List<String> tags=FilmMetadata.genreList(f);
+            String year=f.optString("year"),genre=tags.isEmpty()?"":tags.get(0);
+            h.yearBadge.setText(year);h.yearBadge.setVisibility(year.isEmpty()?View.GONE:View.VISIBLE);
+            h.genreBadge.setText(genre);h.genreBadge.setVisibility(genre.isEmpty()?View.GONE:View.VISIBLE);
             String ed=f.optString("edition"); h.badge.setText(ed); h.badge.setVisibility(ed.isEmpty()?View.GONE:View.VISIBLE);
             h.spinner.setVisibility(View.VISIBLE);h.fallback.setVisibility(View.GONE);
             FilmArtwork.load(LibraryActivity.this,h.image,f.optString("localArt"),f.optString("poster"),f.optString("uri"),false,()->{h.spinner.setVisibility(View.GONE);h.fallback.setVisibility(h.image.getDrawable()==null?View.VISIBLE:View.GONE);});
@@ -318,8 +336,8 @@ public final class LibraryActivity extends AppCompatActivity {
         }
         @Override public int getItemCount(){return films.size();}
         class Holder extends RecyclerView.ViewHolder {
-            final ImageView image,fallback; final TextView badge,title,sub; final LinearProgressIndicator track;final CircularProgressIndicator spinner;
-            Holder(View v,ImageView i,TextView b,TextView t,TextView s,LinearProgressIndicator track,CircularProgressIndicator spinner,ImageView fallback){super(v);image=i;badge=b;title=t;sub=s;this.track=track;this.spinner=spinner;this.fallback=fallback;}
+            final ImageView image,fallback; final TextView badge,title,yearBadge,genreBadge; final LinearProgressIndicator track;final CircularProgressIndicator spinner;
+            Holder(View v,ImageView i,TextView b,TextView t,TextView y,TextView g,LinearProgressIndicator track,CircularProgressIndicator spinner,ImageView fallback){super(v);image=i;badge=b;title=t;yearBadge=y;genreBadge=g;this.track=track;this.spinner=spinner;this.fallback=fallback;}
         }
     }
     private void detail(JSONObject f) {
