@@ -28,7 +28,7 @@ jobs:
       - name: Install Android SDK
         run: |
           sdkmanager --list --channel=3 | grep -E 'platforms;android-(3[4-7]|Cinnamon)|ndk;29\\.|cmake;3\\.22' || true
-          sdkmanager --channel=3 "platforms;android-37" "platforms;android-34" "ndk;29.0.14206865" "cmake;3.22.1"
+          sdkmanager --channel=3 "platforms;android-37.0" "platforms;android-34" "ndk;29.0.14206865" "cmake;3.22.1"
       - name: Build ARM64 APK
         run: ./gradlew :app:assembleLatestUniversalDebug -PabiFilter=arm64-v8a --no-configuration-cache --stacktrace
       - name: Collect APK
