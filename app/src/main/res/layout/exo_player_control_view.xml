@@ -6,7 +6,8 @@
       android:layout_width="match_parent"
       android:layout_height="match_parent"
       android:layout_gravity="center"
-      android:layoutDirection="ltr">
+      android:layoutDirection="ltr"
+      android:background="@drawable/flickbase_player_scrim">
   </FrameLayout>
 
   <FrameLayout android:id="@+id/exo_bottom_bar"
@@ -14,7 +15,7 @@
       android:layout_height="@dimen/exo_styled_bottom_bar_height"
       android:layout_marginTop="@dimen/exo_styled_bottom_bar_margin_top"
       android:layout_gravity="bottom"
-      android:background="@color/exo_bottom_bar_background"
+      android:background="@android:color/transparent"
       android:layoutDirection="ltr">
 
     <LinearLayout android:id="@+id/exo_time"
@@ -92,7 +93,11 @@
       android:layout_height="@dimen/exo_styled_progress_layout_height"
       android:layout_gravity="bottom"
       android:layout_marginBottom="@dimen/exo_styled_progress_margin_bottom"
-      app:bar_height="@dimen/exo_styled_progress_bar_height"
+      app:bar_height="4dp"
+      app:played_color="#F1F1F1"
+      app:buffered_color="#99B5BBC1"
+      app:unplayed_color="#55777C86"
+      app:scrubber_color="#FFFFFF"
       app:bar_gravity="bottom"
       app:touch_target_height="@dimen/exo_styled_progress_touch_target_height"
       app:scrubber_enabled_size="@dimen/exo_styled_progress_enabled_thumb_size"
@@ -132,7 +137,8 @@
     <include layout="@layout/exo_player_control_rewind_button" />
 
     <ImageButton android:id="@+id/exo_play_pause"
-        style="@style/ExoStyledControls.Button.Center.PlayPause"/>
+        style="@style/ExoStyledControls.Button.Center.PlayPause"
+        android:background="@drawable/flickbase_play_button"/>
 
     <ProgressBar android:id="@+id/loading"
         style="?android:attr/progressBarStyle"

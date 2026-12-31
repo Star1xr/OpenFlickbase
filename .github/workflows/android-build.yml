@@ -1,45 +1,53 @@
-name: Android Build APK
+name: Build OpenFlickbase APK
 
 on:
   push:
-    tags:
-      - 'v0.*'
+    branches: [master]
+  workflow_dispatch:
+
+permissions:
+  contents: write
 
 jobs:
   build:
     runs-on: ubuntu-latest
-
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
         with:
           submodules: recursive
-
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: 17
-
-      - run: sudo apt-get update && sudo apt-get install -y ninja-build meson nasm
-
-      - run: echo "${{ secrets.KEYSTORE_BASE64 }}" | base64 --decode > ${GITHUB_WORKSPACE}/keystore.jks
-
-      - run: ./gradlew assembleRelease bundleRelease
-          -Pandroid.injected.signing.store.file=${GITHUB_WORKSPACE}/keystore.jks
-          -Pandroid.injected.signing.store.password=${{ secrets.KEYSTORE_PASSWORD }}
-          -Pandroid.injected.signing.key.alias=key
-          -Pandroid.injected.signing.key.password=${{ secrets.KEYSTORE_PASSWORD }}
-
-      - uses: softprops/action-gh-release@v2
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Install native build tools
+        run: sudo apt-get update && sudo apt-get install -y ninja-build meson nasm
+      - name: Install Android SDK
+        run: |
+          yes | sdkmanager --licenses >/dev/null || true
+          sdkmanager "platforms;android-37" "ndk;29.0.14206865" "cmake;3.22.1"
+      - name: Build ARM64 APK
+        run: ./gradlew :app:assembleLatestUniversalDebug -PabiFilter=arm64-v8a --no-configuration-cache --stacktrace
+      - name: Collect APK
+        run: |
+          mkdir -p dist
+          apk="$(find app/build/outputs/apk/latestUniversal/debug -name '*.apk' -print -quit)"
+          test -n "$apk"
+          cp "$apk" dist/OpenFlickbase-arm64.apk
+          sha256sum dist/OpenFlickbase-arm64.apk > dist/SHA256SUMS
+      - name: Publish test release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "build-${{ github.run_number }}-${{ github.run_attempt }}" \
+            dist/OpenFlickbase-arm64.apk dist/SHA256SUMS \
+            --target "${{ github.sha }}" --prerelease \
+            --title "OpenFlickbase test build ${{ github.run_number }}" \
+            --notes "ARM64 debug-signed APK from commit ${{ github.sha }}. Device testing is still required."
+      - name: Upload APK artifact
+        continue-on-error: true
+        uses: actions/upload-artifact@v4
         with:
-          files: |
-            app/build/outputs/apk/latestUniversal/release/*.apk
-            app/build/outputs/apk/legacyUniversal/release/*.apk
-          prerelease: true
-          draft: true
-
-      - uses: actions/upload-artifact@v4
-        with:
-          name: release
-          path: |
-            app/build/outputs/apk/*/release/*.apk
-            app/build/outputs/bundle/*/*.aab
+          name: OpenFlickbase-arm64
+          path: dist/

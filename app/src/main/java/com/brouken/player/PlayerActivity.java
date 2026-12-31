@@ -317,7 +317,7 @@ public class PlayerActivity extends Activity {
                 }
 
                 if (apiSubs.isEmpty()) {
-                    searchSubtitles();
+                    if (!applyLibraryEntry(launchIntent)) searchSubtitles();
                 }
 
                 if (bundle != null) {
@@ -339,8 +339,8 @@ public class PlayerActivity extends Activity {
 
         playerView.setShowNextButton(false);
         playerView.setShowPreviousButton(false);
-        playerView.setShowFastForwardButton(false);
-        playerView.setShowRewindButton(false);
+        playerView.setShowFastForwardButton(true);
+        playerView.setShowRewindButton(true);
 
         playerView.setRepeatToggleModes(Player.REPEAT_MODE_ONE);
 
@@ -458,11 +458,18 @@ public class PlayerActivity extends Activity {
         final int titleViewPaddingVertical = getResources().getDimensionPixelOffset(R.dimen.exo_styled_bottom_bar_time_padding);
         FrameLayout centerView = playerView.findViewById(R.id.exo_controls_background);
         titleView = new TextView(this);
-        titleView.setBackgroundResource(R.color.ui_controls_background);
+        titleView.setBackgroundColor(Color.TRANSPARENT);
         titleView.setTextColor(Color.WHITE);
         titleView.setLayoutParams(new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         titleView.setPadding(titleViewPaddingHorizontal, titleViewPaddingVertical, titleViewPaddingHorizontal, titleViewPaddingVertical);
-        titleView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
+        titleView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 19);
+        titleView.setTypeface(android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL));
+        if (launchIntent.hasExtra(FilmStore.EXTRA_FILM_TITLE)) {
+            titleView.setCompoundDrawablesWithIntrinsicBounds(R.drawable.flickbase_back, 0, 0, 0);
+            titleView.setCompoundDrawablePadding(Utils.dpToPx(12));
+            titleView.setOnClickListener(v -> finish());
+            titleView.setContentDescription("Return to Library");
+        }
         titleView.setVisibility(View.GONE);
         titleView.setMaxLines(1);
         titleView.setEllipsize(TextUtils.TruncateAt.END);
@@ -730,7 +737,7 @@ public class PlayerActivity extends Activity {
                 }
 
                 if (controllerVisible && playerView.isControllerFullyVisible()) {
-                    if (mPrefs.firstRun) {
+                    if (mPrefs.firstRun && !getIntent().hasExtra(FilmStore.EXTRA_FILM_TITLE)) {
                         TapTargetView.showFor(PlayerActivity.this,
                                 TapTarget.forView(buttonOpen, getString(R.string.onboarding_open_title), getString(R.string.onboarding_open_description))
                                         .outerCircleColor(R.color.green)
@@ -875,8 +882,10 @@ public class PlayerActivity extends Activity {
                 if (SubtitleUtils.isSubtitle(uri, type)) {
                     handleSubtitles(uri);
                 } else {
+                    savePlayer();
+                    resetApiAccess();
                     mPrefs.updateMedia(this, uri, type);
-                    searchSubtitles();
+                    if (!applyLibraryEntry(intent)) searchSubtitles();
                 }
                 focusPlay = true;
                 initializePlayer();
@@ -1239,6 +1248,21 @@ public class PlayerActivity extends Activity {
         }
     }
 
+    // Internal library playback remains in normal persistent playback mode.
+    private boolean applyLibraryEntry(Intent intent) {
+        if (!intent.hasExtra(FilmStore.EXTRA_FILM_TITLE) || mPrefs.mediaUri == null ||
+                FilmStore.get(this, mPrefs.mediaUri.toString()) == null) return false;
+        apiTitle = intent.getStringExtra(FilmStore.EXTRA_FILM_TITLE);
+        apiAccessPartial = true;
+        mPrefs.updatePosition(Math.max(0L, intent.getLongExtra(FilmStore.EXTRA_FILM_POSITION, 0)));
+        String subtitle = intent.getStringExtra(FilmStore.EXTRA_FILM_SUBTITLE);
+        if (subtitle != null && !subtitle.isEmpty() && Utils.fileExists(this, Uri.parse(subtitle))) {
+            handleSubtitles(Uri.parse(subtitle));
+            return true;
+        }
+        return false;
+    }
+
     private void handleSubtitles(Uri uri) {
         // Convert subtitles to UTF-8 if necessary
         SubtitleUtils.clearCache(this);
@@ -1456,6 +1480,7 @@ public class PlayerActivity extends Activity {
                 // Prevent overwriting temporarily inaccessible media position
                 if (player.isCurrentMediaItemSeekable()) {
                     mPrefs.updatePosition(player.getCurrentPosition());
+                    if (mPrefs.persistentMode) FilmStore.progress(this, mPrefs.mediaUri, player.getCurrentPosition(), player.getDuration());
                 }
                 mPrefs.updateMeta(getSelectedTrack(C.TRACK_TYPE_AUDIO),
                         getSelectedTrack(C.TRACK_TYPE_TEXT),
@@ -2262,7 +2287,7 @@ public class PlayerActivity extends Activity {
     }
 
     void setEndControlsVisible(boolean visible) {
-        final int deleteVisible = (visible && haveMedia && Utils.isDeletable(this, mPrefs.mediaUri)) ? View.VISIBLE : View.INVISIBLE;
+        final int deleteVisible = (visible && haveMedia && (mPrefs.mediaUri == null || FilmStore.get(this, mPrefs.mediaUri.toString()) == null) && Utils.isDeletable(this, mPrefs.mediaUri)) ? View.VISIBLE : View.INVISIBLE;
         final int nextVisible = (visible && haveMedia && (nextUri != null || (mPrefs.askScope && !isTvBox))) ? View.VISIBLE : View.INVISIBLE;
         findViewById(R.id.delete).setVisibility(deleteVisible);
         findViewById(R.id.next).setVisibility(nextVisible);
