@@ -19,6 +19,9 @@ android {
         externalNativeBuild {
             cmake {
                 arguments '-DCMAKE_SHARED_LINKER_FLAGS=-Wl,--build-id=none'
+                if (System.getenv('OPENFLICKBASE_CCACHE') == '1') {
+                    arguments '-DCMAKE_C_COMPILER_LAUNCHER=ccache', '-DCMAKE_CXX_COMPILER_LAUNCHER=ccache'
+                }
             }
         }
     }
@@ -98,10 +101,19 @@ ext.nativeLibrary = { Map options ->
             inputs.files(rootProject.tasks.named('buildContainer'))
         }
         inputs.property('command', command)
-        inputs.property('source', providers.exec {
-            workingDir projectDir
-            commandLine 'git', '-C', source, 'rev-parse', 'HEAD'
-        }.standardOutput.asText)
+        options.sources.each { nativeSource ->
+            inputs.property("source.${nativeSource}", providers.exec {
+                workingDir projectDir
+                commandLine 'git', '-C', nativeSource, 'rev-parse', 'HEAD'
+            }.standardOutput.asText)
+        }
+        // Cache the static decoder archives only with a fingerprinted CI toolchain.
+        // Local and Windows builds keep the original behavior.
+        def fingerprint = providers.environmentVariable('OPENFLICKBASE_NATIVE_TOOLCHAIN')
+        inputs.property('nativeToolchain', fingerprint.orElse('local'))
+        outputs.cacheIf('Pinned native sources, script and CI toolchain') {
+            !windows && fingerprint.isPresent()
+        }
         inputs.file(script)
         outputs.dir(target(options.output))
         if (options.header) {
