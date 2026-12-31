@@ -13,6 +13,9 @@ import android.widget.TextView;
 import androidx.media3.common.text.Cue;
 import androidx.media3.ui.SubtitleView;
 import com.google.android.material.card.MaterialCardView;
+import com.google.android.material.button.MaterialButton;
+import com.google.android.material.button.MaterialButtonToggleGroup;
+import com.google.android.material.bottomsheet.BottomSheetDialog;
 import com.google.android.material.chip.Chip;
 import com.google.android.material.chip.ChipGroup;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
@@ -35,22 +38,56 @@ final class FlickDialogs {
             chip.setOnClickListener(v->{if(chip.isChecked())pick.set(index);});
         }l.addView(group);
     }
+    private static void segmented(Context c,LinearLayout body,String[] labels,int selected,Pick pick){
+        MaterialButtonToggleGroup group=new MaterialButtonToggleGroup(c);group.setSingleSelection(true);group.setSelectionRequired(true);
+        int[] ids=new int[labels.length];for(int i=0;i<labels.length;i++){MaterialButton button=new MaterialButton(c);button.setId(View.generateViewId());ids[i]=button.getId();
+            button.setText(labels[i]);button.setAllCaps(false);button.setTextSize(13);button.setMinWidth(0);button.setInsetTop(0);button.setInsetBottom(0);
+            group.addView(button,new LinearLayout.LayoutParams(0,dp(c,44),1));}
+        group.check(ids[selected]);group.addOnButtonCheckedListener((g,id,isChecked)->{if(isChecked)for(int i=0;i<ids.length;i++)if(ids[i]==id){pick.set(i);break;}});
+        body.addView(group,new LinearLayout.LayoutParams(-1,-2));
+    }
+    private static void paletteGrid(Context c,LinearLayout body,int selected,Pick pick){
+        java.util.List<MaterialCardView> cards=new java.util.ArrayList<>();
+        for(int r=0;r<2;r++){
+            LinearLayout line=new LinearLayout(c);line.setOrientation(LinearLayout.HORIZONTAL);
+            for(int k=0;k<4;k++){final int index=r*4+k;MaterialCardView card=new MaterialCardView(c);cards.add(card);card.setRadius(dp(c,10));card.setCardElevation(0);card.setCardBackgroundColor(FlickTheme.panel(c));card.setStrokeColor(FlickTheme.primary(c));card.setStrokeWidth(index==selected?dp(c,2):0);card.setClickable(true);
+                LinearLayout inside=new LinearLayout(c);inside.setOrientation(LinearLayout.VERTICAL);inside.setGravity(Gravity.CENTER);inside.setPadding(dp(c,4),dp(c,10),dp(c,4),dp(c,8));
+                View swatch=new View(c);GradientDrawable oval=new GradientDrawable();oval.setShape(GradientDrawable.OVAL);oval.setColor(FlickTheme.SWATCHES[index]);swatch.setBackground(oval);inside.addView(swatch,new LinearLayout.LayoutParams(dp(c,30),dp(c,30)));
+                TextView label=new TextView(c);label.setText(FlickTheme.PALETTES[index]);label.setTextSize(11);label.setGravity(Gravity.CENTER);label.setMaxLines(2);inside.addView(label,new LinearLayout.LayoutParams(-1,dp(c,35)));
+                card.addView(inside,new FrameLayout.LayoutParams(-1,-2));
+                card.setOnClickListener(v->{for(int i=0;i<cards.size();i++)cards.get(i).setStrokeWidth(i==index?dp(c,2):0);pick.set(index);});
+                LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,dp(c,87),1);lp.setMargins(dp(c,2),dp(c,3),dp(c,2),dp(c,3));line.addView(card,lp);
+            }body.addView(line,new LinearLayout.LayoutParams(-1,-2));
+        }
+    }
     static void theme(Activity a){
         SharedPreferences pref=FlickTheme.prefs(a);int[] choices={FlickTheme.palette(a),FlickTheme.mode(a),FlickTheme.motion(a)};
-        LinearLayout body=column(a);MaterialCardView sample=new MaterialCardView(a);sample.setRadius(dp(a,22));sample.setCardElevation(0);sample.setCardBackgroundColor(FlickTheme.panel(a));
+        LinearLayout body=column(a);MaterialCardView sample=new MaterialCardView(a);sample.setRadius(dp(a,12));sample.setCardElevation(0);sample.setCardBackgroundColor(FlickTheme.panel(a));
         FrameLayout scene=new FrameLayout(a);sample.addView(scene,new FrameLayout.LayoutParams(-1,-1));
         TextView title=new TextView(a);title.setText("OpenFlickbase");title.setTextSize(22);title.setGravity(Gravity.CENTER);title.setTextColor(FlickTheme.onSurface(a));scene.addView(title,new FrameLayout.LayoutParams(-1,-1));
         body.addView(sample,new LinearLayout.LayoutParams(-1,dp(a,108)));
-        heading(a,body,"Color");chips(a,body,FlickTheme.PALETTES,choices[0],FlickTheme.SWATCHES,i->{choices[0]=i;sample.setCardBackgroundColor(FlickTheme.SWATCHES[i]);title.setTextColor(android.graphics.Color.BLACK);});
-        heading(a,body,"Appearance");chips(a,body,FlickTheme.MODES,choices[1],null,i->choices[1]=i);
+        heading(a,body,"Color palette");paletteGrid(a,body,choices[0],i->{choices[0]=i;sample.setCardBackgroundColor(FlickTheme.SWATCHES[i]);title.setTextColor(android.graphics.Color.BLACK);});
+        heading(a,body,"Appearance");segmented(a,body,FlickTheme.MODES,choices[1],i->choices[1]=i);
         heading(a,body,"Menu transitions");chips(a,body,FlickTheme.MOTIONS,choices[2],null,i->{choices[2]=i;FlickMotion.enter(sample,i);});
-        new MaterialAlertDialogBuilder(a).setTitle("Appearance").setView(scroll(a,body)).setNegativeButton("Cancel",null)
-                .setPositiveButton("Apply",(d,i)->{pref.edit().putInt("flickPalette",choices[0]).putInt("flickMode",choices[1]).remove("flickEffect").putInt("flickMotion",choices[2]).apply();a.recreate();}).show();
+        FlickMotion.show(new MaterialAlertDialogBuilder(a).setTitle("Appearance").setView(scroll(a,body)).setNegativeButton("Cancel",null)
+                .setPositiveButton("Apply",(d,i)->{pref.edit().putInt("flickPalette",choices[0]).putInt("flickMode",choices[1]).remove("flickEffect").putInt("flickMotion",choices[2]).apply();a.recreate();}).create(),a);
+    }
+    interface SpeedChange {void set(float value);}
+    static void speed(Activity a,float current,SpeedChange change){
+        LinearLayout body=column(a);
+        heading(a,body,"Playback speed");
+        TextView value=new TextView(a);value.setTextSize(27);value.setGravity(Gravity.CENTER);value.setText(String.format(java.util.Locale.US,"%.2f×",current));body.addView(value);
+        Slider slider=new Slider(a);slider.setValueFrom(.25f);slider.setValueTo(2f);slider.setStepSize(.25f);
+        slider.setValue(Math.max(.25f,Math.min(2f,Math.round(current*4)/4f)));body.addView(slider);
+        slider.addOnChangeListener((view,v,user)->{if(user){value.setText(String.format(java.util.Locale.US,"%.2f×",v));change.set(v);}});
+        chips(a,body,new String[]{"0.5×","1×","1.5×","2×"},Math.min(3,Math.max(0,(int)Math.round(current*2)-1)),null,i->{float v=.5f*(i+1);slider.setValue(v);value.setText(String.format(java.util.Locale.US,"%.2f×",v));change.set(v);});
+        MaterialButton done=new MaterialButton(a);done.setText("Done");body.addView(done,new LinearLayout.LayoutParams(-1,dp(a,48)));
+        BottomSheetDialog sheet=new BottomSheetDialog(a);sheet.setContentView(body);done.setOnClickListener(v->sheet.dismiss());FlickMotion.show(sheet,a);
     }
     static void about(Activity a){
-        new MaterialAlertDialogBuilder(a).setTitle("OpenFlickbase "+BuildConfig.VERSION_NAME)
+        FlickMotion.show(new MaterialAlertDialogBuilder(a).setTitle("OpenFlickbase "+BuildConfig.VERSION_NAME)
             .setMessage("A library for films stored on your device.\n\nBased on Just (Video) Player by moneytoo and contributors. Plays video using AndroidX Media3. Film data comes from Cinemeta; artwork from MetaHub.\n\nMenu transitions are inspired by ZalithLauncher2.")
-            .setPositiveButton("Close",null).show();
+            .setPositiveButton("Close",null).create(),a);
     }
     static void subtitles(Activity a,Runnable changed){
         SharedPreferences prefs=FlickTheme.prefs(a);LinearLayout body=column(a);
@@ -65,7 +102,7 @@ final class FlickDialogs {
         heading(a,body,"Background");String[] bg={"none","dim","solid"};chips(a,body,new String[]{"None","Translucent","Black"},index(bg,prefs.getString("subtitleBackground","none")),null,i->{prefs.edit().putString("subtitleBackground",bg[i]).apply();update.run();});
         heading(a,body,"Text edge");String[] edge={"outline","shadow","none"};chips(a,body,new String[]{"Outline","Shadow","None"},index(edge,prefs.getString("subtitleEdge","outline")),null,i->{prefs.edit().putString("subtitleEdge",edge[i]).apply();update.run();});
         toggle(a,body,prefs,"Bold text","subtitleStyleBold",false,update);toggle(a,body,prefs,"Use embedded styles","subtitleStyleEmbedded",false,update);
-        update.run();new MaterialAlertDialogBuilder(a).setTitle("Subtitles").setView(scroll(a,body)).setPositiveButton("Done",null).show();
+        update.run();FlickMotion.show(new MaterialAlertDialogBuilder(a).setTitle("Subtitles").setView(scroll(a,body)).setPositiveButton("Done",null).create(),a);
     }
     private static int index(String[] values,String value){for(int i=0;i<values.length;i++)if(values[i].equals(value))return i;return 0;}
     private static void toggle(Context c,LinearLayout body,SharedPreferences p,String title,String key,boolean fallback,Runnable update){

@@ -16,6 +16,11 @@ import android.content.BroadcastReceiver;
 import android.content.ComponentName;
 import android.content.ContentResolver;
 import android.content.Context;
+import android.content.res.ColorStateList;
+import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.RippleDrawable;
+import android.view.Gravity;
+import com.google.android.material.button.MaterialButton;
 import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.UriPermission;
@@ -333,6 +338,7 @@ public class PlayerActivity extends Activity {
         mAudioManager = (AudioManager) getSystemService(Context.AUDIO_SERVICE);
         playerView = findViewById(R.id.video_view);
         exoPlayPause = findViewById(R.id.exo_play_pause);
+        exoPlayPause.setImageTintList(ColorStateList.valueOf(0xff172238));
         loadingProgressBar = findViewById(R.id.loading);
 
         playerView.setShowNextButton(false);
@@ -446,16 +452,19 @@ public class PlayerActivity extends Activity {
         titleView.setPadding(titleViewPaddingHorizontal, titleViewPaddingVertical, titleViewPaddingHorizontal, titleViewPaddingVertical);
         titleView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
         titleView.setTypeface(android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL));
-        titleView.setCompoundDrawablesWithIntrinsicBounds(R.drawable.flickbase_back,0,0,0);
+        titleView.setCompoundDrawablesWithIntrinsicBounds(launchIntent.hasExtra(FilmStore.EXTRA_FILM_TITLE)?R.drawable.flickbase_library:R.drawable.flickbase_back,0,0,0);
         titleView.setCompoundDrawablePadding(Utils.dpToPx(12));
         titleView.setOnClickListener(v -> finish());
-        titleView.setContentDescription("Return to previous screen");
+        titleView.setContentDescription(launchIntent.hasExtra(FilmStore.EXTRA_FILM_TITLE)?"Return to library":"Back");
         titleView.setMinHeight(Utils.dpToPx(48));
         titleView.setVisibility(View.GONE);
         titleView.setMaxLines(1);
         titleView.setEllipsize(TextUtils.TruncateAt.END);
         titleView.setTextDirection(View.TEXT_DIRECTION_LOCALE);
         centerView.addView(titleView);
+        LinearLayout topActions=new LinearLayout(this);topActions.setOrientation(LinearLayout.HORIZONTAL);topActions.setGravity(Gravity.CENTER_VERTICAL|Gravity.END);
+        FrameLayout.LayoutParams topParams=new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,Utils.dpToPx(48),Gravity.TOP|Gravity.END);
+        topParams.rightMargin=Utils.dpToPx(10);centerView.addView(topActions,topParams);
 
         titleView.setOnLongClickListener(view -> {
             // Prevent FileUriExposedException
@@ -538,9 +547,10 @@ public class PlayerActivity extends Activity {
                     view.setPadding(0, windowInsets.getSystemWindowInsetTop(),0, windowInsets.getSystemWindowInsetBottom());
                 }
 
-                Utils.setViewParams(titleView, paddingLeft + titleViewPaddingHorizontal, titleViewPaddingVertical, paddingRight + titleViewPaddingHorizontal, titleViewPaddingVertical,
+                Utils.setViewParams(titleView, paddingLeft + titleViewPaddingHorizontal, titleViewPaddingVertical, paddingRight + titleViewPaddingHorizontal + Utils.dpToPx(142), titleViewPaddingVertical,
                         marginLeft, windowInsets.getSystemWindowInsetTop(), marginRight, 0);
 
+                Utils.setViewMargins(topActions,0,windowInsets.getSystemWindowInsetTop(),insetRight+Utils.dpToPx(10),0);
                 Utils.setViewParams(findViewById(R.id.exo_bottom_bar), paddingLeft, 0, paddingRight, bottomBarPaddingBottom,
                         marginLeft, 0, marginRight, 0);
 
@@ -621,6 +631,7 @@ public class PlayerActivity extends Activity {
             if (titleView.getVisibility() != View.GONE) {
                 titleView.setVisibility(minimalControls.getVisibility() == View.VISIBLE ? View.INVISIBLE : View.VISIBLE);
             }
+            topActions.setVisibility(minimalControls.getVisibility()==View.VISIBLE?View.INVISIBLE:View.VISIBLE);
         }));
 
         findViewById(R.id.delete).setOnClickListener(view -> askDeleteMedia());
@@ -675,7 +686,19 @@ public class PlayerActivity extends Activity {
         final HorizontalScrollView horizontalScrollView = (HorizontalScrollView) getLayoutInflater().inflate(R.layout.controls, null);
         final LinearLayout controls = horizontalScrollView.findViewById(R.id.controls);
 
-        controls.addView(exoSubtitle);
+        // Track controls across the top; fit, rotation and PiP remain at the bottom.
+        final TextView speed=createSpeedControl();
+        speed.setContentDescription("Playback speed");speed.setOnClickListener(v->{
+            if(player!=null)FlickDialogs.speed(this,player.getPlaybackParameters().speed,value->{if(player!=null){player.setPlaybackSpeed(value);speed.setText(String.format(java.util.Locale.US,"%s×",value==1f?"1":Float.toString(value)));resetHideCallbacks();}});
+        });
+        LinearLayout.LayoutParams speedParams=new LinearLayout.LayoutParams(Utils.dpToPx(48),Utils.dpToPx(40));speedParams.setMarginEnd(Utils.dpToPx(4));topActions.addView(speed,speedParams);
+        decoratePlayerAction(exoSubtitle);decoratePlayerAction(exoSettings);
+        exoSettings.setImageResource(R.drawable.flickbase_audio);
+        exoSettings.setContentDescription("Audio tracks");
+        exoSettings.setOnClickListener(v->showTrackPicker(C.TRACK_TYPE_AUDIO));
+        exoSubtitle.setOnClickListener(v->showTrackPicker(C.TRACK_TYPE_TEXT));
+        topActions.addView(exoSubtitle,new LinearLayout.LayoutParams(Utils.dpToPx(44),Utils.dpToPx(40)));
+        topActions.addView(exoSettings,new LinearLayout.LayoutParams(Utils.dpToPx(44),Utils.dpToPx(40)));
         controls.addView(buttonAspectRatio);
         if (Utils.isPiPSupported(this) && buttonPiP != null) {
             controls.addView(buttonPiP);
@@ -686,8 +709,10 @@ public class PlayerActivity extends Activity {
         if (!isTvBox) {
             controls.addView(buttonRotation);
         }
-        controls.addView(exoSettings);
-
+        decoratePlayerAction(buttonAspectRatio);
+        if(buttonPiP!=null)decoratePlayerAction(buttonPiP);
+        if(buttonRotation!=null)decoratePlayerAction(buttonRotation);
+        if(mPrefs.repeatToggle)decoratePlayerAction(exoRepeat);
         exoBasicControls.addView(horizontalScrollView);
 
         if (Build.VERSION.SDK_INT > 23) {
@@ -712,6 +737,7 @@ public class PlayerActivity extends Activity {
                 // https://developer.android.com/training/system-ui/immersive
                 Utils.toggleSystemUi(PlayerActivity.this, playerView, visibility == View.VISIBLE);
                 if (visibility == View.VISIBLE) {
+                    if(player!=null){float value=player.getPlaybackParameters().speed;speed.setText(value==1f?"1×":Float.toString(value)+"×");}
                     // Because when using dpad controls, focus resets to first item in bottom controls bar
                     findViewById(R.id.exo_play_pause).requestFocus();
                 }
@@ -828,6 +854,7 @@ public class PlayerActivity extends Activity {
         }
 
         super.finish();
+        if(getIntent().hasExtra(FilmStore.EXTRA_FILM_TITLE))FlickMotion.activity(this);
     }
 
     @Override
@@ -2277,6 +2304,58 @@ public class PlayerActivity extends Activity {
         } catch (Exception e) {
             e.printStackTrace();
         }
+    }
+
+    private TextView createSpeedControl(){
+        // Keep the player usable even on devices whose Material widget inflation differs.
+        try{
+            MaterialButton speed=new MaterialButton(this);speed.setText("1×");speed.setAllCaps(false);speed.setTextSize(12);speed.setTextColor(Color.WHITE);
+            speed.setMinWidth(0);speed.setMinHeight(0);speed.setInsetTop(0);speed.setInsetBottom(0);speed.setPadding(0,0,0,0);
+            speed.setCornerRadius(Utils.dpToPx(20));speed.setBackgroundTintList(ColorStateList.valueOf(0xb326303e));return speed;
+        }catch(RuntimeException error){
+            TextView speed=new TextView(this);speed.setText("1×");speed.setTextColor(Color.WHITE);speed.setGravity(Gravity.CENTER);
+            GradientDrawable bg=new GradientDrawable();bg.setColor(0xb326303e);bg.setCornerRadius(Utils.dpToPx(20));speed.setBackground(bg);return speed;
+        }
+    }
+
+    private void showTrackPicker(int type){
+        if(player==null)return;
+        List<String> names=new ArrayList<>();
+        List<TrackSelectionOverride> options=new ArrayList<>();
+        boolean text=type==C.TRACK_TYPE_TEXT;
+        names.add(text?"Off":"Automatic");options.add(null);int selected=0;
+        CustomDefaultTrackNameProvider provider=new CustomDefaultTrackNameProvider(getResources());
+        for(Tracks.Group group:player.getCurrentTracks().getGroups()){
+            if(group.getType()!=type)continue;
+            TrackGroup media=group.getMediaTrackGroup();
+            for(int i=0;i<media.length;i++){
+                if(!group.isTrackSupported(i))continue;
+                names.add(provider.getTrackName(media.getFormat(i)));
+                options.add(new TrackSelectionOverride(media,java.util.Collections.singletonList(i)));
+                if(group.isTrackSelected(i))selected=names.size()-1;
+            }
+        }
+        if(!text&&!hasOverrideType(type))selected=0;
+        com.google.android.material.dialog.MaterialAlertDialogBuilder builder=new com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
+            .setTitle(text?"Subtitles":"Audio tracks")
+            .setSingleChoiceItems(names.toArray(new String[0]),selected,(dialog,index)->{
+                if(player!=null){
+                    TrackSelectionParameters.Builder next=player.getTrackSelectionParameters().buildUpon()
+                        .clearOverridesOfType(type).setTrackTypeDisabled(type,text&&index==0);
+                    if(index>0)next.setOverrideForType(options.get(index));
+                    player.setTrackSelectionParameters(next.build());
+                }
+                dialog.dismiss();resetHideCallbacks();
+            }).setNegativeButton("Close",null);
+        if(text)builder.setNeutralButton("Appearance",(dialog,index)->FlickDialogs.subtitles(this,()->{mPrefs.loadUserPreferences();updateSubtitleStyle(this);resetHideCallbacks();}));
+        else builder.setNeutralButton("Settings",(dialog,index)->startActivityForResult(new Intent(this,SettingsActivity.class),REQUEST_SETTINGS));
+        FlickMotion.show(builder.create(),this);
+    }
+
+    private void decoratePlayerAction(ImageButton button){
+        if(button==null)return;
+        GradientDrawable fill=new GradientDrawable();fill.setColor(0x55313d4c);fill.setCornerRadius(Utils.dpToPx(18));
+        button.setBackground(new RippleDrawable(ColorStateList.valueOf(0x44ffffff),fill,null));
     }
 
     private void dispatchPlayPause() {

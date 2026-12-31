@@ -7,7 +7,9 @@ import com.google.android.material.card.MaterialCardView;
 import com.google.android.material.chip.Chip;
 import com.google.android.material.chip.ChipGroup;
 import com.google.android.material.transition.MaterialSharedAxis;
-import com.google.android.material.transition.MaterialFadeThrough;
+import com.google.android.material.floatingactionbutton.ExtendedFloatingActionButton;
+import com.google.android.material.textfield.TextInputLayout;
+import com.google.android.material.textfield.TextInputEditText;
 import com.google.android.material.progressindicator.CircularProgressIndicator;
 import androidx.transition.TransitionManager;
 import android.content.Intent;
@@ -48,6 +50,8 @@ public final class LibraryActivity extends AppCompatActivity {
     private static final int ADD = 901, ART = 902, SUB = 903;
     private String selected;
     private String lastRenderedSelected;
+    private String lastRenderedGenre;
+    private int lastRenderedSort=-1;
     private LinearLayout root;
     private FrameLayout scene;
     private DrawerLayout drawer;
@@ -138,10 +142,11 @@ public final class LibraryActivity extends AppCompatActivity {
         root = vertical(); root.setBackgroundColor(BG);
         int motionStyle=FlickTheme.motion(this);
         boolean screenChanged=!java.util.Objects.equals(lastRenderedSelected,selected);
-        lastRenderedSelected=selected;
-        animate=animate&&screenChanged;
+        boolean libraryChanged=selected==null&&(!java.util.Objects.equals(lastRenderedGenre,genre)||lastRenderedSort!=sort);
+        lastRenderedSelected=selected;lastRenderedGenre=genre;lastRenderedSort=sort;
+        animate=animate&&(screenChanged||libraryChanged);
         if (animate && motionStyle==0 && FlickMotion.enabled(motionStyle) && scene.getChildCount() > 0) {
-            androidx.transition.Transition motion=selected!=null?new MaterialSharedAxis(MaterialSharedAxis.X,true):new MaterialFadeThrough();
+            androidx.transition.Transition motion=new MaterialSharedAxis(MaterialSharedAxis.X,selected!=null||libraryChanged);
             motion.setDuration(260L);TransitionManager.beginDelayedTransition(scene,motion);
         }
         scene.removeAllViews();
@@ -153,7 +158,7 @@ public final class LibraryActivity extends AppCompatActivity {
         });
         ViewCompat.requestApplyInsets(root);
         if (selected == null) library(); else detail(film);
-        if(animate && motionStyle!=0)FlickMotion.enter(root,motionStyle);
+        if(animate && motionStyle!=0)FlickMotion.enter(root,motionStyle,selected!=null||libraryChanged?1:-1);
     }
     private void library() {
         MaterialToolbar toolbar=new MaterialToolbar(this);
@@ -163,10 +168,9 @@ public final class LibraryActivity extends AppCompatActivity {
         toolbar.setNavigationOnClickListener(v -> drawer.openDrawer(Gravity.START,true));
         toolbar.getMenu().add(0,11,0,"Sort").setIcon(R.drawable.flickbase_sort).setShowAsAction(android.view.MenuItem.SHOW_AS_ACTION_ALWAYS);
         toolbar.getMenu().add(0,12,1,"Appearance").setIcon(R.drawable.flickbase_palette).setShowAsAction(android.view.MenuItem.SHOW_AS_ACTION_ALWAYS);
-        toolbar.getMenu().add(0,13,2,"Add film").setIcon(R.drawable.flickbase_add).setShowAsAction(android.view.MenuItem.SHOW_AS_ACTION_ALWAYS);
         toolbar.setNavigationIconTint(TEXT);
         for(int i=0;i<toolbar.getMenu().size();i++)toolbar.getMenu().getItem(i).getIcon().setTint(TEXT);
-        toolbar.setOnMenuItemClickListener(item->{if(item.getItemId()==11)sortDialog();else if(item.getItemId()==12)FlickDialogs.theme(this);else pick(ADD,"video/*");return true;});
+        toolbar.setOnMenuItemClickListener(item->{if(item.getItemId()==11)sortDialog();else if(item.getItemId()==12)FlickDialogs.theme(this);return true;});
         root.addView(toolbar,new LinearLayout.LayoutParams(-1,dp(56)));
         List<JSONObject> allFilms=FilmStore.list(this);
         refreshGenres(allFilms);
@@ -179,8 +183,10 @@ public final class LibraryActivity extends AppCompatActivity {
         if(sort==2)films.sort((a,b)->b.optString("title").compareToIgnoreCase(a.optString("title")));
         if(sort==3)films.sort((a,b)->b.optString("year").compareTo(a.optString("year")));
         if(sort==4)films.sort((a,b)->a.optString("year","9999").compareTo(b.optString("year","9999")));
-        TextView heading=label("Library",20,TEXT,true);heading.setPadding(dp(16),dp(6),dp(16),dp(2));root.addView(heading);
-        TextView count=label(films.size()+(films.size()==1?" film":" films"),12,MUTE,false);count.setPadding(dp(16),0,dp(16),dp(4));root.addView(count);
+        LinearLayout section=row();section.setPadding(dp(20),dp(6),dp(20),dp(8));
+        TextView heading=label("Library",24,TEXT,true);section.addView(heading,new LinearLayout.LayoutParams(0,-2,1));
+        TextView count=label(films.size()+(films.size()==1?" film":" films"),13,MUTE,false);section.addView(count);
+        root.addView(section);
         if(!genres.isEmpty()){
             android.widget.HorizontalScrollView strip=new android.widget.HorizontalScrollView(this);strip.setHorizontalScrollBarEnabled(false);
             ChipGroup tabs=new ChipGroup(this);tabs.setSingleSelection(true);tabs.setSelectionRequired(true);tabs.setSingleLine(true);
@@ -198,15 +204,20 @@ public final class LibraryActivity extends AppCompatActivity {
         }
         RecyclerView grid = new RecyclerView(this);
         int width = getResources().getConfiguration().screenWidthDp;
-        int columns = Math.max(2, Math.min(10, (width-24)/124));
+        int columns = Math.max(2, Math.min(5, (width-24)/170));
         grid.setLayoutManager(new GridLayoutManager(this,columns)); grid.setClipToPadding(false);
-        grid.setPadding(dp(10),dp(3),dp(10),dp(16));
+        grid.setPadding(dp(12),dp(5),dp(12),dp(88));
         grid.setAdapter(new Cards(films, columns));
-        root.addView(grid,new LinearLayout.LayoutParams(-1,0,1));
+        FrameLayout libraryGrid=new FrameLayout(this);libraryGrid.addView(grid,new FrameLayout.LayoutParams(-1,-1));
+        ExtendedFloatingActionButton add=new ExtendedFloatingActionButton(this);add.setText("Add film");add.setIconResource(R.drawable.flickbase_add);
+        add.setBackgroundTintList(ColorStateList.valueOf(ACCENT));add.setTextColor(ON_ACCENT);add.setIconTint(ColorStateList.valueOf(ON_ACCENT));
+        add.setOnClickListener(v->pick(ADD,"video/*"));
+        FrameLayout.LayoutParams fab=new FrameLayout.LayoutParams(-2,-2,Gravity.BOTTOM|Gravity.END);fab.setMargins(dp(16),0,dp(20),dp(16));libraryGrid.addView(add,fab);
+        root.addView(libraryGrid,new LinearLayout.LayoutParams(-1,0,1));
     }
     private void sortDialog(){
         String[] choices={"Date added","Title A–Z","Title Z–A","Year, newest first","Year, oldest first"};
-        new MaterialAlertDialogBuilder(this).setTitle("Sort films").setSingleChoiceItems(choices,sort,(d,i)->{sort=i;FlickTheme.prefs(this).edit().putInt("flickSort",i).apply();d.dismiss();render(true);}).setNegativeButton("Cancel",null).show();
+        showDialog(new MaterialAlertDialogBuilder(this).setTitle("Sort films").setSingleChoiceItems(choices,sort,(d,i)->{sort=i;FlickTheme.prefs(this).edit().putInt("flickSort",i).apply();d.dismiss();render(true);}).setNegativeButton("Cancel",null));
     }
     private void refreshGenres(List<JSONObject> films){
         for(JSONObject movie:films){
@@ -225,12 +236,12 @@ public final class LibraryActivity extends AppCompatActivity {
         Cards(List<JSONObject> f,int c){films=f;cols=c;}
         @Override public Holder onCreateViewHolder(ViewGroup parent,int type) {
             MaterialCardView frame=new MaterialCardView(LibraryActivity.this);
-            RecyclerView.LayoutParams fp=new RecyclerView.LayoutParams(-1,-2);fp.setMargins(dp(5),dp(5),dp(5),dp(8));frame.setLayoutParams(fp);
-            frame.setRadius(dp(18));frame.setCardBackgroundColor(PANEL);frame.setCardElevation(dp(1));frame.setStrokeWidth(0);frame.setRippleColor(ColorStateList.valueOf((ACCENT&0x00ffffff)|0x33000000));
+            RecyclerView.LayoutParams fp=new RecyclerView.LayoutParams(-1,-2);fp.setMargins(dp(6),dp(6),dp(6),dp(10));frame.setLayoutParams(fp);
+            frame.setRadius(dp(7));frame.setCardBackgroundColor(PANEL);frame.setCardElevation(0);frame.setStrokeWidth(0);frame.setRippleColor(ColorStateList.valueOf((ACCENT&0x00ffffff)|0x33000000));
             frame.setClickable(true);frame.setFocusable(true);
-            LinearLayout card = vertical(); card.setPadding(dp(4),dp(4),dp(4),dp(8));
+            LinearLayout card = vertical(); card.setPadding(0,0,0,dp(10));
             frame.addView(card,new FrameLayout.LayoutParams(-1,-2));
-            FrameLayout poster = new FrameLayout(LibraryActivity.this); poster.setBackground(shape(PANEL,12)); poster.setClipToOutline(true);
+            FrameLayout poster = new FrameLayout(LibraryActivity.this); poster.setBackgroundColor(PANEL);
             ImageView image = new ImageView(LibraryActivity.this); image.setScaleType(ImageView.ScaleType.CENTER_CROP);
             poster.addView(image,new FrameLayout.LayoutParams(-1,-1));
             ImageView fallback=new ImageView(LibraryActivity.this);fallback.setImageResource(R.drawable.flickbase_library);fallback.setColorFilter(MUTE);poster.addView(fallback,new FrameLayout.LayoutParams(dp(28),dp(28),Gravity.CENTER));
@@ -238,18 +249,19 @@ public final class LibraryActivity extends AppCompatActivity {
             CircularProgressIndicator spinner=new CircularProgressIndicator(LibraryActivity.this);spinner.setIndeterminate(true);spinner.setIndicatorSize(dp(24));spinner.setTrackThickness(dp(2));poster.addView(spinner,new FrameLayout.LayoutParams(dp(28),dp(28),Gravity.CENTER));
             TextView badge = label("",11,TEXT,true); badge.setPadding(dp(7),dp(4),dp(7),dp(4)); badge.setBackground(shape(0xc8101114,5));
             FrameLayout.LayoutParams bp = new FrameLayout.LayoutParams(-2,-2,Gravity.BOTTOM|Gravity.START); bp.setMargins(dp(6),0,0,dp(6)); poster.addView(badge,bp);
-            int width = getResources().getConfiguration().screenWidthDp - 20;
-            card.addView(poster,new LinearLayout.LayoutParams(-1,dp((width/(float)cols-18)*1.50f)));
-            TextView title = label("",13,TEXT,true); title.setMaxLines(2); title.setEllipsize(TextUtils.TruncateAt.END);
+            int width = getResources().getConfiguration().screenWidthDp - 24;
+            card.addView(poster,new LinearLayout.LayoutParams(-1,dp((width/(float)cols-12)*1.48f)));
+            TextView title = label("",14,TEXT,true); title.setMaxLines(2);title.setMinLines(2); title.setEllipsize(TextUtils.TruncateAt.END);
+            title.setPadding(dp(10),0,dp(10),0);
             LinearLayout.LayoutParams tp = new LinearLayout.LayoutParams(-1,-2); tp.topMargin=dp(9); card.addView(title,tp);
-            TextView sub = label("",12,MUTE,false); card.addView(sub);
+            TextView sub = label("",12,MUTE,false);sub.setPadding(dp(10),0,dp(10),0);sub.setMaxLines(1);sub.setEllipsize(TextUtils.TruncateAt.END);card.addView(sub);
             LinearProgressIndicator track=new LinearProgressIndicator(LibraryActivity.this);track.setTrackThickness(dp(3));track.setTrackCornerRadius(dp(2));track.setIndicatorColor(ACCENT);track.setMax(1000);
-            LinearLayout.LayoutParams pr=new LinearLayout.LayoutParams(-1,dp(5));pr.topMargin=dp(6);card.addView(track,pr);
+            LinearLayout.LayoutParams pr=new LinearLayout.LayoutParams(-1,dp(5));pr.topMargin=dp(7);pr.setMargins(dp(10),dp(7),dp(10),0);card.addView(track,pr);
             return new Holder(frame,image,badge,title,sub,track,spinner,fallback);
         }
         @Override public void onBindViewHolder(Holder h,int pos) {
             JSONObject f = films.get(pos);
-            h.title.setText(f.optString("title")); h.sub.setText(f.optString("year",""));
+            h.title.setText(f.optString("title")); java.util.List<String> tags=FilmMetadata.genreList(f);String year=f.optString("year");h.sub.setText(year+(tags.isEmpty()?"":(year.isEmpty()?"":"  ·  ")+tags.get(0)));
             String ed=f.optString("edition"); h.badge.setText(ed); h.badge.setVisibility(ed.isEmpty()?View.GONE:View.VISIBLE);
             h.spinner.setVisibility(View.VISIBLE);h.fallback.setVisibility(View.GONE);
             FilmArtwork.load(LibraryActivity.this,h.image,f.optString("localArt"),f.optString("poster"),f.optString("uri"),false,()->{h.spinner.setVisibility(View.GONE);h.fallback.setVisibility(h.image.getDrawable()==null?View.VISIBLE:View.GONE);});
@@ -266,49 +278,61 @@ public final class LibraryActivity extends AppCompatActivity {
         }
     }
     private void detail(JSONObject f) {
-        ScrollView scroll = new ScrollView(this); scroll.setFillViewport(true); scroll.setClipToPadding(false);
-        LinearLayout content = vertical(); scroll.addView(content,new ScrollView.LayoutParams(-1,-2));
-        root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
-        FrameLayout hero = new FrameLayout(this); hero.setBackgroundColor(PANEL);
+        LinearLayout top=row();top.setPadding(dp(12),dp(2),dp(12),dp(2));
+        MaterialButton back=(MaterialButton)button("Library",false,()->{selected=null;render(true);});
+        back.setIconResource(R.drawable.flickbase_library);back.setIconTint(ColorStateList.valueOf(TEXT));back.setIconGravity(MaterialButton.ICON_GRAVITY_START);
+        back.setBackgroundTintList(ColorStateList.valueOf(PANEL));top.addView(back,new LinearLayout.LayoutParams(-2,dp(44)));
+        View space=new View(this);top.addView(space,new LinearLayout.LayoutParams(0,1,1));
+        MaterialButton more=(MaterialButton)button("More",false,()->filmActions(f));more.setIconResource(R.drawable.flickbase_more);more.setIconTint(ColorStateList.valueOf(TEXT));top.addView(more,new LinearLayout.LayoutParams(-2,dp(44)));
+        root.addView(top,new LinearLayout.LayoutParams(-1,dp(56)));
+        ScrollView scroll=new ScrollView(this);scroll.setFillViewport(true);scroll.setClipToPadding(false);
+        LinearLayout content=vertical();scroll.addView(content,new ScrollView.LayoutParams(-1,-2));root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
         int w=getResources().getConfiguration().screenWidthDp;
-        content.addView(hero,new LinearLayout.LayoutParams(-1,dp(Math.min(260,Math.max(160,w*.40f)))));
-        ImageView bg = new ImageView(this); bg.setScaleType(ImageView.ScaleType.CENTER_CROP);
-        hero.addView(bg,new FrameLayout.LayoutParams(-1,-1));
+        FrameLayout banner=new FrameLayout(this);banner.setBackgroundColor(PANEL);
+        content.addView(banner,new LinearLayout.LayoutParams(-1,dp(Math.min(280,Math.max(150,w*.36f)))));
+        ImageView bg=new ImageView(this);bg.setScaleType(ImageView.ScaleType.CENTER_CROP);banner.addView(bg,new FrameLayout.LayoutParams(-1,-1));
         FilmArtwork.load(this,bg,"",f.optString("backdrop"),f.optString("uri"),true);
-        View scrim=new View(this); scrim.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,new int[]{0x66000000,0x10000000,BG})); hero.addView(scrim,new FrameLayout.LayoutParams(-1,-1));
-        MaterialButton back=(MaterialButton)button("Library",false,() -> {selected=null;render(true);});back.setIconResource(R.drawable.flickbase_back);
-        FrameLayout.LayoutParams bp=new FrameLayout.LayoutParams(-2,-2,Gravity.TOP|Gravity.START);bp.setMargins(dp(20),dp(16),0,0);hero.addView(back,bp);
-        LinearLayout words=vertical(); words.setPadding(dp(24),dp(8),dp(24),dp(14));
-        FrameLayout.LayoutParams wp=new FrameLayout.LayoutParams(-1,-2,Gravity.BOTTOM);hero.addView(words,wp);
-        String logo=f.optString("logo");
-        if(!logo.isEmpty()) {
-            ImageView im=new ImageView(this); im.setScaleType(ImageView.ScaleType.FIT_START);
-            words.addView(im,new LinearLayout.LayoutParams(dp(Math.min(w-48,320)),dp(42)));
-            FilmArtwork.load(this,im,"",logo,"",true);
+        View lowerShade=new View(this);lowerShade.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,new int[]{0x00000000,0x11000000,0xBF111216}));banner.addView(lowerShade,new FrameLayout.LayoutParams(-1,-1));
+        if(!f.optString("logo").isEmpty()){
+            ImageView logo=new ImageView(this);logo.setScaleType(ImageView.ScaleType.FIT_START);FrameLayout.LayoutParams lp=new FrameLayout.LayoutParams(dp(Math.min(240,w-48)),dp(56),Gravity.BOTTOM|Gravity.START);
+            lp.setMargins(dp(20),0,0,dp(14));banner.addView(logo,lp);FilmArtwork.load(this,logo,"",f.optString("logo"),"",true);
         }
-        TextView title=label(f.optString("title"),w>600?25:22,TEXT,true); words.addView(title);
-        String meta=f.optString("year"); if(!f.optString("edition").isEmpty())meta+=(meta.isEmpty()?"":"  •  ")+f.optString("edition");
-        long duration=f.optLong("duration"); if(duration>0)meta+=(meta.isEmpty()?"":"  •  ")+duration/60000+" min";
-        if(!meta.isEmpty()) words.addView(label(meta,14,0xffdddddd,false));
-        LinearLayout body=vertical();body.setPadding(dp(16),dp(8),dp(16),dp(18));content.addView(body);
-        long pos=f.optLong("position");
-        boolean resume=pos>5000 && (duration<=0 || duration-pos>30000);
-        LinearLayout playrow=row();
-        MaterialButton play=(MaterialButton)button(resume?"Resume":"Play",true,() -> play(f,resume?pos:0));play.setIconResource(R.drawable.ic_play_arrow_24dp);
-        playrow.addView(play,new LinearLayout.LayoutParams(0,dp(48),1));
-        if(resume){LinearLayout.LayoutParams rp=new LinearLayout.LayoutParams(-2,dp(48));rp.setMarginStart(dp(10));playrow.addView(button("Start over",false,() -> play(f,0)),rp);}
-        body.addView(playrow);gap(body,18);
-        String overview=f.optString("overview");
-        if(!overview.isEmpty()){TextView t=label(overview,16,TEXT,false);t.setLineSpacing(dp(4),1);body.addView(t);gap(body,20);}
-        body.addView(label("Film information",18,TEXT,true));gap(body,10);
-        body.addView(button("Find film artwork & details",false,() -> searchDialog(f)));
-        gap(body,8);body.addView(button("Edit title and edition",false,() -> edit(f)));
-        gap(body,8);body.addView(button("Choose a poster",false,() -> pick(ART,"image/*")));
-        gap(body,8);body.addView(button(f.optString("subtitle").isEmpty()?"Add subtitle file":"Change subtitle file",false,() -> pick(SUB,"*/*")));
-        if(!f.optString("subtitle").isEmpty()){gap(body,8);body.addView(button("Remove external subtitle",false,() -> {f.remove("subtitle");FilmStore.put(this,f);render(false);}));}
-        gap(body,8);body.addView(button("Remove from library",false,() -> new MaterialAlertDialogBuilder(this).setTitle("Remove film?").setMessage("The video file will not be deleted.").setNegativeButton("Cancel",null).setPositiveButton("Remove",(d,i)->{FilmStore.remove(this,f.optString("uri"));selected=null;render(true);}).show()));
-        gap(body,16);body.addView(label("Film artwork and metadata: Cinemeta and MetaHub.",12,MUTE,false));
+        LinearLayout details=row();details.setGravity(Gravity.TOP);details.setPadding(dp(20),dp(12),dp(20),dp(22));content.addView(details);
+        if(w>=500){
+            ImageView poster=new ImageView(this);poster.setScaleType(ImageView.ScaleType.CENTER_CROP);poster.setBackground(shape(PANEL,7));poster.setClipToOutline(true);
+            int pw=Math.min(166,(int)(w*.23f));LinearLayout.LayoutParams pp=new LinearLayout.LayoutParams(dp(pw),dp(pw*1.48f));pp.setMarginEnd(dp(20));details.addView(poster,pp);
+            FilmArtwork.load(this,poster,f.optString("localArt"),f.optString("poster"),f.optString("uri"),false);
+        }
+        LinearLayout text=vertical();details.addView(text,new LinearLayout.LayoutParams(0,-2,1));
+        TextView title=label(f.optString("title"),w>600?27:24,TEXT,true);title.setMaxLines(3);text.addView(title);
+        long duration=f.optLong("duration"),pos=f.optLong("position");
+        String meta=f.optString("year");
+        if(!f.optString("edition").isEmpty())meta+=(meta.isEmpty()?"":"  ·  ")+f.optString("edition");
+        if(duration>0)meta+=(meta.isEmpty()?"":"  ·  ")+duration/60000+" min";
+        if(!meta.isEmpty()){gap(text,5);text.addView(label(meta,14,MUTE,false));}
+        List<String> tags=FilmMetadata.genreList(f);
+        if(!tags.isEmpty()){gap(text,10);ChipGroup group=new ChipGroup(this);for(String genre:tags){Chip chip=new Chip(this);chip.setText(genre);chip.setCheckable(false);chip.setClickable(false);group.addView(chip);}text.addView(group);}
+        boolean resume=pos>5000&&(duration<=0||duration-pos>30000);
+        LinearLayout actions=row();gap(text,14);
+        MaterialButton play=(MaterialButton)button(resume?"Resume":"Play",true,()->play(f,resume?pos:0));play.setIconResource(R.drawable.ic_play_arrow_24dp);play.setIconTint(ColorStateList.valueOf(ON_ACCENT));play.setCornerRadius(dp(26));
+        actions.addView(play,new LinearLayout.LayoutParams(0,dp(52),1));
+        if(resume){MaterialButton restart=(MaterialButton)button("Restart",false,()->play(f,0));restart.setIconResource(R.drawable.flickbase_history);restart.setIconTint(ColorStateList.valueOf(TEXT));LinearLayout.LayoutParams rp=new LinearLayout.LayoutParams(-2,dp(52));rp.setMarginStart(dp(8));actions.addView(restart,rp);}
+        text.addView(actions);
+        if(duration>0&&pos>0){LinearProgressIndicator progress=new LinearProgressIndicator(this);progress.setTrackThickness(dp(4));progress.setIndicatorColor(ACCENT);progress.setMax(1000);progress.setProgressCompat((int)(1000*Math.min(1f,pos/(float)duration)),false);gap(text,10);text.addView(progress,new LinearLayout.LayoutParams(-1,dp(6)));}
+        gap(text,16);String overview=f.optString("overview");
+        if(!overview.isEmpty()){TextView synopsis=label("Synopsis",16,TEXT,true);text.addView(synopsis);gap(text,6);TextView copy=label(overview,14,TEXT,false);copy.setLineSpacing(dp(4),1.12f);text.addView(copy);}
+        gap(text,16);MaterialButton subtitle=(MaterialButton)button(f.optString("subtitle").isEmpty()?"Add subtitle file":"Change subtitle file",false,()->pick(SUB,"*/*"));subtitle.setIconResource(R.drawable.flickbase_subtitles);subtitle.setIconTint(ColorStateList.valueOf(TEXT));text.addView(subtitle,new LinearLayout.LayoutParams(-1,dp(48)));
     }
+    private void filmActions(JSONObject f){
+        java.util.List<String> names=new java.util.ArrayList<>();java.util.List<Runnable> actions=new java.util.ArrayList<>();
+        names.add("Find film details");actions.add(()->searchDialog(f));
+        names.add("Edit title and edition");actions.add(()->edit(f));
+        names.add("Choose poster");actions.add(()->pick(ART,"image/*"));
+        if(!f.optString("subtitle").isEmpty()){names.add("Remove subtitle file");actions.add(()->{f.remove("subtitle");FilmStore.put(this,f);render(false);});}
+        names.add("Remove from library");actions.add(()->showDialog(new MaterialAlertDialogBuilder(this).setTitle("Remove film?").setMessage("The video file will stay on your device.").setNegativeButton("Cancel",null).setPositiveButton("Remove",(d,i)->{FilmStore.remove(this,f.optString("uri"));selected=null;render(true);})));
+        showDialog(new MaterialAlertDialogBuilder(this).setTitle("Film options").setItems(names.toArray(new String[0]),(d,i)->actions.get(i).run()).setNegativeButton("Cancel",null));
+    }
+    private void showDialog(MaterialAlertDialogBuilder builder){FlickMotion.show(builder.create(),this);}
     private void pick(int request,String type) {
         Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT).setType(type).addCategory(Intent.CATEGORY_OPENABLE);
         i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
@@ -345,26 +369,32 @@ public final class LibraryActivity extends AppCompatActivity {
         i.putExtra(FilmStore.EXTRA_FILM_POSITION, position);
         if(!f.optString("subtitle").isEmpty())i.putExtra(FilmStore.EXTRA_FILM_SUBTITLE,f.optString("subtitle"));
         startActivity(i);
-        overridePendingTransition(R.anim.flickbase_enter,R.anim.flickbase_exit);
+        FlickMotion.activity(this);
     }
     private void edit(JSONObject f) {
         LinearLayout box=vertical();box.setPadding(dp(24),dp(12),dp(24),0);
-        EditText title=new EditText(this);title.setSingleLine();title.setHint("Film title");title.setText(f.optString("title"));box.addView(title);
-        EditText edition=new EditText(this);edition.setSingleLine();edition.setHint("Edition (optional)");edition.setText(f.optString("edition"));box.addView(edition);
-        new MaterialAlertDialogBuilder(this).setTitle("Edit film").setView(box).setNegativeButton("Cancel",null).setPositiveButton("Save",(d,i)->{
+        EditText title=addField(box,"Film title",f.optString("title"));gap(box,8);
+        EditText edition=addField(box,"Edition (optional)",f.optString("edition"));
+        showDialog(new MaterialAlertDialogBuilder(this).setTitle("Edit film").setView(box).setNegativeButton("Cancel",null).setPositiveButton("Save",(d,i)->{
             if(!title.getText().toString().trim().isEmpty())FilmStore.field(f,"title",title.getText().toString().trim());
             FilmStore.field(f,"edition",edition.getText().toString().trim());FilmStore.put(this,f);render(false);
-        }).show();
+        }));
     }
     private void openSettings(String page) {
         startActivity(new Intent(this,SettingsActivity.class).putExtra("page",page));
-        overridePendingTransition(R.anim.flickbase_enter,R.anim.flickbase_exit);
+        FlickMotion.activity(this);
+    }
+    private EditText addField(LinearLayout body,String hint,String text){
+        TextInputLayout container=new TextInputLayout(this);
+        container.setBoxBackgroundMode(TextInputLayout.BOX_BACKGROUND_OUTLINE);container.setHint(hint);
+        TextInputEditText input=new TextInputEditText(container.getContext());input.setSingleLine();input.setText(text);
+        container.addView(input,new LinearLayout.LayoutParams(-1,-2));body.addView(container,new LinearLayout.LayoutParams(-1,-2));return input;
     }
     private void searchDialog(JSONObject film) {
-        EditText name=new EditText(this); name.setSingleLine();name.setText(film.optString("title"));name.selectAll();
-        LinearLayout box=vertical();box.setPadding(dp(24),0,dp(24),0);box.addView(name);
-        new MaterialAlertDialogBuilder(this).setTitle("Find your film").setView(box).setNegativeButton("Cancel",null)
-            .setPositiveButton("Search",(d,i)->matchFilm(film,name.getText().toString().trim(),false)).show();
+        LinearLayout box=vertical();box.setPadding(dp(24),dp(8),dp(24),dp(8));
+        EditText name=addField(box,"Film title",film.optString("title"));name.selectAll();
+        showDialog(new MaterialAlertDialogBuilder(this).setTitle("Find film").setView(box).setNegativeButton("Cancel",null)
+            .setPositiveButton("Search",(d,i)->matchFilm(film,name.getText().toString().trim(),false)));
     }
     private void matchFilm(JSONObject film,String title,boolean automatic) {
         if(title.isEmpty()){searchDialog(film);return;}
@@ -403,7 +433,7 @@ public final class LibraryActivity extends AppCompatActivity {
             LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(-1,-2);cp.bottomMargin=dp(6);list.addView(card,cp);
             card.setOnClickListener(v->{dialog.dismiss();applyMatch(film,option);});
         }
-        dialog.show();
+        FlickMotion.show(dialog,this);
     }
     private void applyMatch(JSONObject original,JSONObject result) {
         int token=++op;showLoading("Loading film details");FilmArtwork.IO.execute(()->{
@@ -430,7 +460,7 @@ public final class LibraryActivity extends AppCompatActivity {
         content.addView(progress,new LinearLayout.LayoutParams(dp(36),dp(36)));
         TextView label=label(message,15,TEXT,false);label.setPadding(dp(16),0,0,0);content.addView(label,new LinearLayout.LayoutParams(0,-2,1));
         loading=new MaterialAlertDialogBuilder(this).setView(content).setNegativeButton("Cancel",(d,i)->op++).create();
-        loading.setOnCancelListener(d->op++);loading.show();
+        loading.setOnCancelListener(d->op++);FlickMotion.show(loading,this);
     }
     private void hideLoading(){if(loading!=null){loading.dismiss();loading=null;}}
     @Override protected void onDestroy(){hideLoading();super.onDestroy();}

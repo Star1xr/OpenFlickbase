@@ -1,0 +1,1 @@
+<set xmlns:android="http://schemas.android.com/apk/res/android" android:interpolator="@anim/flick_motion_spring_curve" android:shareInterpolator="true"><translate android:fromXDelta="8%p" android:toXDelta="0%p" android:duration="315"/></set>

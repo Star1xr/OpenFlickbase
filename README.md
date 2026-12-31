@@ -32,4 +32,4 @@ The GitHub Actions workflow builds the ARM64 test APK on pushes to master and on
 
 ## Credits and license
 
-OpenFlickbase is a fork of Just (Video) Player by [moneytoo](https://github.com/moneytoo) and its contributors. Read the original [LICENSE](LICENSE). Media3, FFmpeg and the other bundled dependencies retain their own licenses. The color families and menu transition ideas are inspired by [ZalithLauncher2](https://github.com/ZalithLauncher/ZalithLauncher2).
+OpenFlickbase is a fork of Just (Video) Player by [moneytoo](https://github.com/moneytoo) and its contributors. Read the original [LICENSE](LICENSE). Media3, FFmpeg and the other bundled dependencies retain their own licenses. The color families and menu transitions are inspired by [ZalithLauncher2](https://github.com/ZalithLauncher/ZalithLauncher2). [Next Player](https://github.com/anilbeesetti/nextplayer) informed the player’s control layout.

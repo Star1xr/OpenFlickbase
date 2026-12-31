@@ -76,7 +76,7 @@ public class SettingsActivity extends AppCompatActivity {
         });
         androidx.core.view.ViewCompat.requestApplyInsets(layout);
     }
-    @Override public void finish(){setResult(RESULT_OK);super.finish();overridePendingTransition(android.R.anim.fade_in,android.R.anim.fade_out);}
+    @Override public void finish(){setResult(RESULT_OK);super.finish();FlickMotion.activity(this);}
 
     private static class PreviewPreference extends Preference {
         PreviewPreference(Context context){super(context);setLayoutResource(R.layout.flickbase_subtitle_preview);setSelectable(false);}
@@ -158,12 +158,12 @@ public class SettingsActivity extends AppCompatActivity {
         @Override public void onDisplayPreferenceDialog(Preference preference){
             if(preference instanceof ListPreference){
                 ListPreference list=(ListPreference)preference;
-                new MaterialAlertDialogBuilder(requireContext()).setTitle(list.getTitle())
+                FlickMotion.show(new MaterialAlertDialogBuilder(requireContext()).setTitle(list.getTitle())
                     .setSingleChoiceItems(list.getEntries(), list.findIndexOfValue(list.getValue()), (dialog,which)->{
                         String value=list.getEntryValues()[which].toString();
                         if(list.callChangeListener(value))list.setValue(value);
                         dialog.dismiss();
-                    }).setNegativeButton(android.R.string.cancel,null).show();
+                    }).setNegativeButton(android.R.string.cancel,null).create(),requireContext());
             }else super.onDisplayPreferenceDialog(preference);
         }
 

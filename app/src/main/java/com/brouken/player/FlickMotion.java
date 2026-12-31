@@ -1,38 +1,51 @@
 package com.brouken.player;
 
 import android.animation.ValueAnimator;
+import android.app.Activity;
+import android.app.Dialog;
+import android.content.Context;
 import android.view.View;
 import android.view.animation.AccelerateDecelerateInterpolator;
 import android.view.animation.DecelerateInterpolator;
 import android.view.animation.OvershootInterpolator;
-import android.view.animation.BounceInterpolator;
 import android.view.animation.Interpolator;
 
-/** Android interpolators for the selectable menu transition, independent of background effects. */
+/** One transition preference, used by menus, screens and appearance previews. */
 final class FlickMotion {
+    private static final int[] ENTER={R.anim.flick_motion_material_in,R.anim.flick_motion_spring_in,R.anim.flick_motion_bounce_in,R.anim.flick_motion_slide_in,R.anim.flick_motion_scale_in,R.anim.flick_motion_fade_in,0};
+    private static final int[] EXIT={R.anim.flick_motion_material_out,R.anim.flick_motion_spring_out,R.anim.flick_motion_bounce_out,R.anim.flick_motion_slide_out,R.anim.flick_motion_scale_out,R.anim.flick_motion_fade_out,0};
+    private static final int[] WINDOWS={R.style.FlickWindow_Material,R.style.FlickWindow_Spring,R.style.FlickWindow_Bounce,R.style.FlickWindow_Slide,R.style.FlickWindow_Scale,R.style.FlickWindow_Fade,R.style.FlickWindow_Off};
     static boolean enabled(int mode){return mode!=6&&(android.os.Build.VERSION.SDK_INT<26||ValueAnimator.areAnimatorsEnabled());}
     static Interpolator curve(int mode){
         switch(mode){
-            case 1:return new OvershootInterpolator(.38f);
-            case 2:return new OvershootInterpolator(.7f);
+            case 1:return new OvershootInterpolator(.48f);
+            case 2:return new OvershootInterpolator(.85f);
             case 3:return new DecelerateInterpolator(2f);
             case 4:return new AccelerateDecelerateInterpolator();
             default:return new DecelerateInterpolator(1.3f);
         }
     }
-    static long duration(int mode){return mode==1||mode==2?250:mode==6?0:240;}
-    static void enter(View view,int mode){
+    static long duration(int mode){return mode==1||mode==2?315:mode==6?0:265;}
+    static void enter(View view,int mode){enter(view,mode,1);}
+    static void enter(View view,int mode,int direction){
         view.animate().cancel();view.setAlpha(1);view.setScaleX(1);view.setScaleY(1);view.setTranslationX(0);view.setTranslationY(0);
         if(!enabled(mode))return;
         float d=view.getResources().getDisplayMetrics().density;
-        view.setAlpha(mode==1||mode==2?.97f:.83f);
-        if(mode==1){view.setTranslationX(8*d);view.setScaleX(.99f);view.setScaleY(.99f);}
-        else if(mode==2){view.setTranslationY(6*d);view.setScaleX(.99f);view.setScaleY(.99f);}
-        else if(mode==3)view.setTranslationX(24*d);
+        // Only the explicit Fade option uses opacity as its main animation.
+        if(mode==1){view.setTranslationX(direction*d*26);}
+        else if(mode==2){view.setTranslationY(d*17);view.setScaleX(.985f);view.setScaleY(.985f);}
+        else if(mode==3||mode==0)view.setTranslationX(direction*d*32);
         else if(mode==4){view.setScaleX(.94f);view.setScaleY(.94f);}
-        else if(mode==0)view.setTranslationY(7*d);
-        // Fade mode has no movement.
+        else if(mode==5)view.setAlpha(0);
         view.animate().alpha(1).scaleX(1).scaleY(1).translationX(0).translationY(0)
                 .setDuration(duration(mode)).setInterpolator(curve(mode)).start();
+    }
+    static void activity(Activity a){
+        int mode=FlickTheme.motion(a);a.overridePendingTransition(enabled(mode)?ENTER[mode]:0,enabled(mode)?EXIT[mode]:0);
+    }
+    static void show(Dialog dialog,Context c){
+        int mode=FlickTheme.motion(c);
+        if(dialog.getWindow()!=null)dialog.getWindow().setWindowAnimations(WINDOWS[enabled(mode)?mode:6]);
+        dialog.show();
     }
 }

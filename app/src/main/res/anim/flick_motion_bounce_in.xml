@@ -1,0 +1,1 @@
+<set xmlns:android="http://schemas.android.com/apk/res/android" android:interpolator="@anim/flick_motion_bounce_curve" android:shareInterpolator="true"><translate android:fromYDelta="7%p" android:toYDelta="0%p" android:duration="315"/></set>
