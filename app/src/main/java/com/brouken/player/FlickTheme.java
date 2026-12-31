@@ -36,6 +36,6 @@ final class FlickTheme {
     static int panel(Context c){return color(c,com.google.android.material.R.attr.colorSurfaceContainerHigh,0xff25272d);}
     static int onSurface(Context c){return color(c,com.google.android.material.R.attr.colorOnSurface,Color.WHITE);}
     static int muted(Context c){return color(c,com.google.android.material.R.attr.colorOnSurfaceVariant,0xffaeb0ba);}
-    static int primary(Context c){return color(c,com.google.android.material.R.attr.colorPrimary,0xffc5d6ff);}
+    static int primary(Context c){return color(c,androidx.appcompat.R.attr.colorPrimary,0xffc5d6ff);}
     static int onPrimary(Context c){return color(c,com.google.android.material.R.attr.colorOnPrimary,Color.BLACK);}
 }
