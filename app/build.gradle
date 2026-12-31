@@ -12,8 +12,8 @@ android {
         applicationId "org.star1xr.openflickbase"
         minSdkVersion 24
         targetSdkVersion 36
-        versionCode 3
-        versionName "0.3.0"
+        versionCode 4
+        versionName "0.3.1"
         if (abiFilter) {
             def abiCodeMap = ["x86": 1, "x86_64": 2, "armeabi-v7a": 3, "arm64-v8a": 4]
             versionCode = versionCode * 10 + abiCodeMap[abiFilter]
@@ -24,6 +24,20 @@ android {
     }
     base {
         archivesName = "OpenFlickbase.v${defaultConfig.versionName}"
+    }
+    signingConfigs {
+        // CI supplies a persistent signing key from repository secrets.
+        // Local developer builds can still use their own Android debug key.
+        def persistentStore = System.getenv('OPENFLICKBASE_SIGNING_STORE')
+        if (persistentStore) {
+            debug {
+                storeFile file(persistentStore)
+                storeType 'PKCS12'
+                storePassword System.getenv('OPENFLICKBASE_SIGNING_PASSWORD')
+                keyAlias 'openflickbase'
+                keyPassword System.getenv('OPENFLICKBASE_SIGNING_PASSWORD')
+            }
+        }
     }
     buildTypes {
         release {

@@ -72,8 +72,26 @@ jobs:
           mkdir -p "$RUNNER_TEMP/film-name-test"
           javac -d "$RUNNER_TEMP/film-name-test" app/src/main/java/com/brouken/player/FilmName.java tests/FilmNameTest.java
           java -cp "$RUNNER_TEMP/film-name-test" com.brouken.player.FilmNameTest
-      - name: Build ARM64 APK
-        run: ./gradlew :app:assembleLatestUniversalDebug -PabiFilter=arm64-v8a --build-cache --no-configuration-cache --stacktrace
+      - name: Build ARM64 APK with persistent signing key
+        env:
+          OPENFLICKBASE_SIGNING_PEM: ${{ secrets.OPENFLICKBASE_SIGNING_PEM }}
+        run: |
+          set -euo pipefail
+          if [[ -z "$OPENFLICKBASE_SIGNING_PEM" ]]; then
+            echo "::error::Persistent signing secrets are missing; refusing to publish an incompatible APK."
+            exit 1
+          fi
+          umask 077
+          export OPENFLICKBASE_SIGNING_STORE="$RUNNER_TEMP/openflickbase.p12"
+          signing_pem="$RUNNER_TEMP/openflickbase-signing.pem"
+          trap 'rm -f "$OPENFLICKBASE_SIGNING_STORE" "$signing_pem"' EXIT
+          printf '%s' "$OPENFLICKBASE_SIGNING_PEM" | base64 --decode > "$signing_pem"
+          unset OPENFLICKBASE_SIGNING_PEM
+          export OPENFLICKBASE_SIGNING_PASSWORD="$(openssl rand -hex 32)"
+          echo "::add-mask::$OPENFLICKBASE_SIGNING_PASSWORD"
+          openssl pkcs12 -export -in "$signing_pem" -inkey "$signing_pem" -name openflickbase -out "$OPENFLICKBASE_SIGNING_STORE" -passout env:OPENFLICKBASE_SIGNING_PASSWORD
+          rm -f "$signing_pem"
+          ./gradlew :app:assembleLatestUniversalDebug -PabiFilter=arm64-v8a --build-cache --no-configuration-cache --stacktrace
       - name: Report compiler cache
         if: always()
         run: ccache --show-stats || true
@@ -83,6 +101,15 @@ jobs:
           apk="$(find app/build/outputs/apk/latestUniversal/debug -name '*.apk' -print -quit)"
           test -n "$apk"
           cp "$apk" dist/OpenFlickbase-arm64.apk
+          apksigner="$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -1)"
+          test -x "$apksigner"
+          "$apksigner" verify --verbose --print-certs dist/OpenFlickbase-arm64.apk | tee dist/SIGNING.txt
+          expected="3efb5a30e9934780fd95aa69518d2c58bd3b4d9fbf8654dfc71d26abbf485695"
+          actual="$(awk -F': ' '/Signer #1 certificate SHA-256 digest:/ {print $2}' dist/SIGNING.txt | tr '[:upper:]' '[:lower:]')"
+          if [[ "$actual" != "$expected" ]]; then
+            echo "::error::APK signing certificate is not the permanent OpenFlickbase certificate."
+            exit 1
+          fi
           sha256sum dist/OpenFlickbase-arm64.apk > dist/SHA256SUMS
       - name: Upload APK artifact
         id: artifact
@@ -100,10 +127,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release create "build-${{ github.run_number }}-${{ github.run_attempt }}" \
-            dist/OpenFlickbase-arm64.apk dist/SHA256SUMS \
+            dist/OpenFlickbase-arm64.apk dist/SHA256SUMS dist/SIGNING.txt \
             --target "${{ github.sha }}" --draft --prerelease \
             --title "OpenFlickbase test build ${{ github.run_number }}" \
-            --notes "ARM64 debug-signed APK from commit ${{ github.sha }}. Device testing is still required."
+            --notes "ARM64 APK signed with the persistent OpenFlickbase certificate from commit ${{ github.sha }}. Device testing is still required."
       - name: Verify delivery
         if: steps.artifact.outcome != 'success' && steps.release.outcome != 'success'
         run: |
