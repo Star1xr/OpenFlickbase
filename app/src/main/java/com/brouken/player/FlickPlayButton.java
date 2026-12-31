@@ -6,7 +6,6 @@ import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.graphics.Path;
 import android.util.AttributeSet;
-import android.view.animation.DecelerateInterpolator;
 import android.widget.ImageButton;
 
 /** Media3 supplies the authoritative state and accessibility description. */
@@ -30,8 +29,8 @@ public final class FlickPlayButton extends ImageButton {
         targetPause=pause;if(morph!=null)morph.cancel();
         float end=pause?1:0;
         if(!isShown()||(android.os.Build.VERSION.SDK_INT>=26&&!ValueAnimator.areAnimatorsEnabled())){progress=end;invalidate();return;}
-        morph=ValueAnimator.ofFloat(progress,end);morph.setDuration(180);
-        morph.setInterpolator(new DecelerateInterpolator());
+        morph=ValueAnimator.ofFloat(progress,end);morph.setDuration(220);
+        morph.setInterpolator(FlickMotion.soft(getContext()));
         morph.addUpdateListener(a->{progress=(float)a.getAnimatedValue();invalidate();});morph.start();
     }
     @Override protected void onDraw(Canvas canvas){

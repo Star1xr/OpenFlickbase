@@ -1,1 +1,4 @@
-<set xmlns:android="http://schemas.android.com/apk/res/android" android:interpolator="@anim/flick_motion_bounce_curve"><translate android:fromYDelta="-5%p" android:toYDelta="0" android:duration="315"/></set>
+<set xmlns:android="http://schemas.android.com/apk/res/android" android:shareInterpolator="false">
+ <translate android:fromYDelta="-4%p" android:toYDelta="0%p" android:duration="380" android:interpolator="@anim/flick_motion_bounce_curve"/>
+ <alpha android:fromAlpha="0" android:toAlpha="1" android:duration="380" android:interpolator="@anim/flick_motion_soft"/>
+</set>

@@ -60,7 +60,7 @@ final class FlickDialogs {
         }
     }
     static void theme(Activity a){
-        SharedPreferences pref=FlickTheme.prefs(a);int[] choices={FlickTheme.palette(a),FlickTheme.mode(a),FlickTheme.motion(a)};
+        SharedPreferences pref=FlickTheme.prefs(a);int originalMotion=FlickTheme.motion(a);int[] choices={FlickTheme.palette(a),FlickTheme.mode(a),FlickTheme.motion(a)};
         LinearLayout body=column(a);MaterialCardView sample=new MaterialCardView(a);sample.setRadius(dp(a,12));sample.setCardElevation(0);sample.setCardBackgroundColor(FlickTheme.panel(a));
         FrameLayout scene=new FrameLayout(a);sample.addView(scene,new FrameLayout.LayoutParams(-1,-1));
         TextView title=new TextView(a);title.setText("OpenFlickbase");title.setTextSize(22);title.setGravity(Gravity.CENTER);title.setTextColor(FlickTheme.onSurface(a));scene.addView(title,new FrameLayout.LayoutParams(-1,-1));
@@ -68,25 +68,27 @@ final class FlickDialogs {
         heading(a,body,"Color palette");paletteGrid(a,body,choices[0],i->{choices[0]=i;sample.setCardBackgroundColor(FlickTheme.SWATCHES[i]);title.setTextColor(android.graphics.Color.BLACK);});
         heading(a,body,"Appearance");segmented(a,body,FlickTheme.MODES,choices[1],i->choices[1]=i);
         heading(a,body,"Menu transitions");TextView motionNote=new TextView(a);motionNote.setTextSize(12);motionNote.setTextColor(FlickTheme.muted(a));body.addView(motionNote);
-        String[] explanations={"Moves between screens with a soft fade.","Expands and settles past its resting size.","Drops slightly, then rebounds.","Slides horizontally without fading.","Changes size without bouncing.","Only changes opacity.","No transition."};
+        String[] explanations={"Moves between screens with a soft fade.","Expands with a small, soft overshoot.","Drops and rebounds, gradually settling.","Slides horizontally without fading.","Changes size without bouncing.","Only changes opacity.","No transition."};
         motionNote.setText(explanations[choices[2]]);
         chips(a,body,FlickTheme.MOTIONS,choices[2],null,i->{choices[2]=i;motionNote.setText(explanations[i]);FlickMotion.enter(sample,i);});
         FlickMotion.show(new MaterialAlertDialogBuilder(a).setTitle("Appearance").setView(scroll(a,body)).setNegativeButton("Cancel",null)
-                .setPositiveButton("Apply",(d,i)->{pref.edit().putInt("flickPalette",choices[0]).putInt("flickMode",choices[1]).remove("flickEffect").putInt("flickMotion",choices[2]).apply();a.getWindow().getDecorView().postDelayed(a::recreate,FlickMotion.enabled(choices[2])?FlickMotion.duration(choices[2])+60:0);}).create(),a);
+                .setPositiveButton("Apply",(d,i)->{pref.edit().putInt("flickPalette",choices[0]).putInt("flickMode",choices[1]).remove("flickEffect").putInt("flickMotion",choices[2]).apply();a.getWindow().getDecorView().postDelayed(a::recreate,FlickMotion.enabled(originalMotion)?FlickMotion.duration(originalMotion)+60:0);}).create(),a);
     }
     interface SpeedChange {void set(float value);}
     static View speedContent(Activity a,float current,SpeedChange change){
-        LinearLayout body=column(a);body.setPadding(dp(a,22),dp(a,8),dp(a,22),dp(a,8));
-        TextView value=new TextView(a);value.setTextColor(FlickTheme.onSurface(a));value.setTextSize(24);value.setGravity(Gravity.CENTER);
-        value.setText(String.format(java.util.Locale.US,"%.2f×",current));body.addView(value);
+        LinearLayout body=column(a);body.setPadding(dp(a,12),dp(a,6),dp(a,12),dp(a,8));
+        LinearLayout header=new LinearLayout(a);header.setGravity(Gravity.CENTER_VERTICAL);header.setPadding(dp(a,2),dp(a,6),dp(a,2),0);
+        TextView title=new TextView(a);title.setText("Playback speed");title.setTextSize(13);title.setTextColor(FlickTheme.onSurface(a));header.addView(title,new LinearLayout.LayoutParams(0,-2,1));
+        TextView value=new TextView(a);value.setTextColor(FlickTheme.primary(a));value.setTextSize(18);value.setGravity(Gravity.END);
+        value.setText(String.format(java.util.Locale.US,"%.2f×",current));header.addView(value);body.addView(header);
         Slider slider=new Slider(a);slider.setValueFrom(.25f);slider.setValueTo(2f);slider.setStepSize(.25f);
         slider.setValue(Math.max(.25f,Math.min(2f,Math.round(current*4)/4f)));body.addView(slider,new LinearLayout.LayoutParams(-1,dp(a,46)));
         slider.addOnChangeListener((view,v,user)->{if(user){value.setText(String.format(java.util.Locale.US,"%.2f×",v));change.set(v);}});
         LinearLayout shortcuts=new LinearLayout(a);shortcuts.setGravity(Gravity.CENTER);body.addView(shortcuts);
         for(float preset:new float[]{.5f,1f,1.5f,2f}){
             MaterialButton button=new MaterialButton(a);button.setText(preset==1?"1×":Float.toString(preset)+"×");button.setTextSize(12);button.setAllCaps(false);
-            button.setMinWidth(0);button.setInsetTop(0);button.setInsetBottom(0);button.setPadding(0,0,0,0);button.setCornerRadius(dp(a,9));
-            button.setBackgroundTintList(android.content.res.ColorStateList.valueOf(FlickTheme.panel(a)));button.setTextColor(FlickTheme.onSurface(a));
+            button.setMinWidth(0);button.setInsetTop(0);button.setInsetBottom(0);button.setPadding(0,0,0,0);button.setCornerRadius(dp(a,6));
+            button.setBackgroundTintList(android.content.res.ColorStateList.valueOf(FlickTheme.surface(a)));button.setTextColor(FlickTheme.onSurface(a));
             LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,dp(a,38),1);lp.setMargins(dp(a,3),0,dp(a,3),0);shortcuts.addView(button,lp);
             button.setOnClickListener(v->{slider.setValue(preset);value.setText(String.format(java.util.Locale.US,"%.2f×",preset));change.set(preset);});
         }

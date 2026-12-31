@@ -160,28 +160,31 @@ public final class LibraryActivity extends AppCompatActivity {
         if(animate&&screenChanged&&root!=null&&FlickMotion.enabled(mode)){
             screenTransition=true;
             final int direction=selected!=null?1:-1;
-            FlickMotion.exit(root,mode,direction,()->{
-                if(isFinishing()||isDestroyed()){screenTransition=false;return;}
-                buildScreen();
-                // Keep the new root attached through the full entrance as well.
-                pendingRender=false;pendingAnimate=false;
-                FlickMotion.enter(root,mode,direction,()->{
-                    screenTransition=false;
-                    boolean again=pendingRender,move=pendingAnimate;pendingRender=false;pendingAnimate=false;
-                    if(again)render(move);
-                });
+            final View outgoing=root;
+            buildScreen(true);
+            final View incoming=root;
+            // Overlap both screens instead of removing one halfway through a transition.
+            pendingRender=false;pendingAnimate=false;
+            outgoing.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
+            FlickMotion.exit(outgoing,mode,direction,()->scene.removeView(outgoing));
+            FlickMotion.enterScreen(incoming,mode,direction,()->{
+                scene.removeView(outgoing);
+                screenTransition=false;
+                boolean again=pendingRender,move=pendingAnimate;pendingRender=false;pendingAnimate=false;
+                if(again)render(move);
             });
             return;
         }
         buildScreen();
     }
-    private void buildScreen(){
+    private void buildScreen(){buildScreen(false);}
+    private void buildScreen(boolean retainOutgoing){
         JSONObject film=selected==null?null:FilmStore.get(this,selected);
         if(film==null)selected=null;
         root=vertical();root.setBackgroundColor(BG);
         filmContent=null;filmCount=null;genreTabs=null;
         lastRenderedSelected=selected;lastRenderedGenre=genre;lastRenderedSort=sort;initialRender=true;
-        scene.removeAllViews();scene.addView(root,new FrameLayout.LayoutParams(-1,-1));
+        if(!retainOutgoing)scene.removeAllViews();scene.addView(root,new FrameLayout.LayoutParams(-1,-1));
         ViewCompat.setOnApplyWindowInsetsListener(root,(v,insets)->{
             androidx.core.graphics.Insets bars=insets.getInsets(WindowInsetsCompat.Type.systemBars()|WindowInsetsCompat.Type.displayCutout());
             v.setPadding(bars.left,bars.top,bars.right,bars.bottom);return WindowInsetsCompat.CONSUMED;

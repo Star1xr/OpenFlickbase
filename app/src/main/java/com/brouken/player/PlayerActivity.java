@@ -687,7 +687,7 @@ public class PlayerActivity extends Activity {
                 View content=FlickDialogs.speedContent(this,player.getPlaybackParameters().speed,value->{
                     if(player!=null){player.setPlaybackSpeed(value);speed.setText(value==1f?"1×":Float.toString(value)+"×");}
                 });
-                showPlayerDropdown(speed,content,280);
+                showPlayerDropdown(speed,content,244);
             }
         });
         LinearLayout.LayoutParams speedParams=new LinearLayout.LayoutParams(Utils.dpToPx(48),Utils.dpToPx(40));speedParams.setMarginEnd(0);topActions.addView(speed,speedParams);
@@ -2335,16 +2335,21 @@ public class PlayerActivity extends Activity {
         }
         if(!text&&!hasOverrideType(type))selected=0;
         LinearLayout rows=new LinearLayout(this);rows.setOrientation(LinearLayout.VERTICAL);
-        rows.setPadding(Utils.dpToPx(12),Utils.dpToPx(8),Utils.dpToPx(12),Utils.dpToPx(8));
-        TextView heading=new TextView(this);heading.setText(text?"Subtitles":"Audio tracks");heading.setTextColor(FlickTheme.onSurface(this));heading.setTextSize(16);
-        heading.setPadding(Utils.dpToPx(8),Utils.dpToPx(6),0,Utils.dpToPx(8));rows.addView(heading);
+        rows.setPadding(Utils.dpToPx(4),Utils.dpToPx(4),Utils.dpToPx(4),Utils.dpToPx(4));
+        TextView heading=new TextView(this);heading.setText(text?"Subtitles":"Audio tracks");heading.setTextColor(FlickTheme.onSurface(this));heading.setTextSize(12);heading.setTypeface(android.graphics.Typeface.DEFAULT,android.graphics.Typeface.BOLD);
+        heading.setPadding(Utils.dpToPx(12),Utils.dpToPx(8),Utils.dpToPx(12),Utils.dpToPx(6));rows.addView(heading);
         for(int i=0;i<names.size();i++){
             final int index=i;
-            android.widget.RadioButton option=new android.widget.RadioButton(this);
+            android.widget.CheckedTextView option=new android.widget.CheckedTextView(this);
             option.setText(names.get(i));option.setTextSize(14);option.setTextColor(FlickTheme.onSurface(this));
-            option.setButtonTintList(ColorStateList.valueOf(FlickTheme.primary(this)));option.setChecked(i==selected);
-            option.setMinHeight(Utils.dpToPx(44));option.setPadding(0,0,Utils.dpToPx(8),0);
-            option.setGravity(Gravity.CENTER_VERTICAL);rows.addView(option,new LinearLayout.LayoutParams(-1,-2));
+            option.setCheckMarkDrawable(R.drawable.flickbase_dropdown_check);
+            option.setCheckMarkTintList(ColorStateList.valueOf(FlickTheme.primary(this)));
+            option.setChecked(i==selected);
+            option.setMinHeight(Utils.dpToPx(44));option.setPadding(Utils.dpToPx(12),Utils.dpToPx(6),Utils.dpToPx(12),Utils.dpToPx(6));
+            option.setGravity(Gravity.CENTER_VERTICAL);option.setMaxLines(2);
+            option.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            option.setBackground(dropdownRow(i==selected));
+            rows.addView(option,new LinearLayout.LayoutParams(-1,-2));
             option.setOnClickListener(v->{
                 if(player!=null){
                     TrackSelectionParameters.Builder next=player.getTrackSelectionParameters().buildUpon()
@@ -2355,15 +2360,29 @@ public class PlayerActivity extends Activity {
                 if(playerDropdown!=null)playerDropdown.dismiss();
             });
         }
+        View divider=new View(this);divider.setBackgroundColor((FlickTheme.muted(this)&0x00ffffff)|0x30000000);
+        LinearLayout.LayoutParams line=new LinearLayout.LayoutParams(-1,Utils.dpToPx(1));line.setMargins(Utils.dpToPx(8),Utils.dpToPx(4),Utils.dpToPx(8),Utils.dpToPx(4));rows.addView(divider,line);
         TextView more=new TextView(this);more.setText(text?"Subtitle appearance":"Audio settings");more.setTextSize(14);
-        more.setTextColor(FlickTheme.primary(this));more.setGravity(Gravity.CENTER_VERTICAL);more.setPadding(Utils.dpToPx(8),0,Utils.dpToPx(8),0);
+        more.setTextColor(FlickTheme.primary(this));more.setGravity(Gravity.CENTER_VERTICAL);more.setPadding(Utils.dpToPx(12),0,Utils.dpToPx(12),0);more.setBackground(dropdownRow(false));
         rows.addView(more,new LinearLayout.LayoutParams(-1,Utils.dpToPx(44)));
         more.setOnClickListener(v->{
             if(playerDropdown!=null)playerDropdown.dismiss();
-            if(text)FlickDialogs.subtitles(this,()->{mPrefs.loadUserPreferences();updateSubtitleStyle(this);resetHideCallbacks();});
-            else startActivityForResult(new Intent(this,SettingsActivity.class),REQUEST_SETTINGS);
+            anchor.postDelayed(()->{
+                if(isFinishing()||isDestroyed())return;
+                if(text)FlickDialogs.subtitles(this,()->{mPrefs.loadUserPreferences();updateSubtitleStyle(this);resetHideCallbacks();});
+                else startActivityForResult(new Intent(this,SettingsActivity.class),REQUEST_SETTINGS);
+            },FlickMotion.enabled(FlickTheme.motion(this))?200:0);
         });
-        showPlayerDropdown(anchor,rows,300);
+        showPlayerDropdown(anchor,rows,264);
+    }
+
+    private android.graphics.drawable.Drawable dropdownRow(boolean checked){
+        android.graphics.drawable.GradientDrawable background=new android.graphics.drawable.GradientDrawable();
+        background.setCornerRadius(Utils.dpToPx(6));
+        background.setColor(checked?(FlickTheme.primary(this)&0x00ffffff)|0x26000000:Color.TRANSPARENT);
+        android.graphics.drawable.GradientDrawable mask=new android.graphics.drawable.GradientDrawable();
+        mask.setCornerRadius(Utils.dpToPx(6));mask.setColor(Color.WHITE);
+        return new android.graphics.drawable.RippleDrawable(ColorStateList.valueOf(0x26ffffff),background,mask);
     }
 
     /** Focusable dropdown with no full-screen scrim, clamped below its own button. */
@@ -2371,7 +2390,7 @@ public class PlayerActivity extends Activity {
         if(playerDropdown!=null)playerDropdown.dismiss();
         android.graphics.Rect frame=new android.graphics.Rect();anchor.getWindowVisibleDisplayFrame(frame);
         int[] location=new int[2];anchor.getLocationOnScreen(location);
-        int margin=Utils.dpToPx(8);
+        int margin=Utils.dpToPx(4);
         int width=Math.min(Utils.dpToPx(desiredWidth),Math.max(1,frame.width()-margin*2));
         int below=Math.max(1,frame.bottom-location[1]-anchor.getHeight()-margin*2);
         android.widget.ScrollView scroll=new android.widget.ScrollView(this);
@@ -2379,11 +2398,12 @@ public class PlayerActivity extends Activity {
         content.measure(View.MeasureSpec.makeMeasureSpec(width,View.MeasureSpec.EXACTLY),View.MeasureSpec.makeMeasureSpec(0,View.MeasureSpec.UNSPECIFIED));
         int height=Math.min(content.getMeasuredHeight(),Math.min(below,Utils.dpToPx(320)));
         android.graphics.drawable.GradientDrawable bg=new android.graphics.drawable.GradientDrawable();
-        bg.setColor(FlickTheme.panel(this));bg.setCornerRadius(Utils.dpToPx(12));
+        bg.setColor(FlickTheme.panel(this));bg.setCornerRadius(Utils.dpToPx(9));bg.setStroke(Utils.dpToPx(1),(FlickTheme.muted(this)&0x00ffffff)|0x33000000);
         android.widget.PopupWindow popup=new android.widget.PopupWindow(scroll,width,Math.max(1,height),true);
         popup.setBackgroundDrawable(bg);popup.setOutsideTouchable(true);popup.setElevation(Utils.dpToPx(8));
         popup.setInputMethodMode(android.widget.PopupWindow.INPUT_METHOD_NOT_NEEDED);
-        popup.setAnimationStyle(0);
+        popup.setEnterTransition(null);popup.setExitTransition(null);
+        popup.setAnimationStyle(FlickMotion.enabled(FlickTheme.motion(this))?R.style.FlickDropdownAnimation:0);
         playerDropdown=popup;
         playerView.setControllerShowTimeoutMs(-1);
         popup.setOnDismissListener(()->{if(playerDropdown==popup)playerDropdown=null;
@@ -2392,7 +2412,7 @@ public class PlayerActivity extends Activity {
         int right=Math.min(frame.right-margin,Math.max(frame.left+width+margin,location[0]+anchor.getWidth()));
         int x=right-location[0]-anchor.getWidth();
         popup.showAsDropDown(anchor,x,margin,Gravity.END);
-        FlickMotion.enter(content,FlickTheme.motion(this));
+
     }
 
     private void decoratePlayerAction(ImageButton button){

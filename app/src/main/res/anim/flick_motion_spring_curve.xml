@@ -1,1 +1,1 @@
-<overshootInterpolator xmlns:android="http://schemas.android.com/apk/res/android" android:tension="1.0"/>
+<pathInterpolator xmlns:android="http://schemas.android.com/apk/res/android" android:pathData="M0,0 C0.16,0 0.22,1.10 0.57,1.10 C0.71,1.10 0.78,1 1,1"/>
