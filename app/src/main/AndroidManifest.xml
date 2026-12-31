@@ -43,7 +43,7 @@
         android:theme="@style/Theme.Player"
         tools:replace="android:allowBackup"
         tools:targetApi="n">
-        <activity android:name=".LibraryActivity" android:exported="true">
+        <activity android:name=".LibraryActivity" android:exported="true" android:theme="@style/Theme.Flickbase">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
 
@@ -703,7 +703,7 @@
             android:label="@string/pref_title"
             android:parentActivityName=".PlayerActivity"
             android:screenOrientation="locked"
-            android:theme="@style/Theme.AppCompat.DayNight.NoActionBar" >
+            android:theme="@style/Theme.Flickbase" >
             <intent-filter>
                 <action android:name="android.intent.action.APPLICATION_PREFERENCES" />
 

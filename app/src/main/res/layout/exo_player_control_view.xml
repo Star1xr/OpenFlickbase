@@ -15,7 +15,9 @@
       android:layout_height="@dimen/exo_styled_bottom_bar_height"
       android:layout_marginTop="@dimen/exo_styled_bottom_bar_margin_top"
       android:layout_gravity="bottom"
-      android:background="@android:color/transparent"
+      android:background="@drawable/flickbase_controls_surface"
+      android:layout_marginStart="14dp"
+      android:layout_marginEnd="14dp"
       android:layoutDirection="ltr">
 
     <LinearLayout android:id="@+id/exo_time"
@@ -93,7 +95,9 @@
       android:layout_height="@dimen/exo_styled_progress_layout_height"
       android:layout_gravity="bottom"
       android:layout_marginBottom="@dimen/exo_styled_progress_margin_bottom"
-      app:bar_height="4dp"
+      android:layout_marginStart="20dp"
+      android:layout_marginEnd="20dp"
+      app:bar_height="5dp"
       app:played_color="#F1F1F1"
       app:buffered_color="#99B5BBC1"
       app:unplayed_color="#55777C86"

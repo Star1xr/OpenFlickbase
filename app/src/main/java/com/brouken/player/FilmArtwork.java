@@ -36,8 +36,11 @@ final class FilmArtwork {
             if (!local.isEmpty()) {
                 try { result = fromLocal(app, Uri.parse(local), wide ? 1280 : 500); } catch (Exception ignored) {}
             }
-            if (result == null && tmdbPath.startsWith("/") && !tmdbPath.contains("..")) {
-                try { result = fromNetwork(app, FilmMetadata.IMAGE_BASE + (wide ? "w1280" : "w500") + tmdbPath); } catch (Exception ignored) {}
+            if (result == null) {
+                String url = tmdbPath.startsWith("/") && !tmdbPath.contains("..") ?
+                    FilmMetadata.IMAGE_BASE + (wide ? "w1280" : "w500") + tmdbPath : tmdbPath;
+                if (FilmMetadata.isArtworkUrl(url))
+                    try { result = fromNetwork(app, url); } catch (Exception ignored) {}
             }
             if (result == null && !video.isEmpty()) result = frame(app, Uri.parse(video), wide);
             if (result != null) {

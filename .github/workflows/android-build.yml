@@ -67,6 +67,11 @@ jobs:
           echo "CCACHE_COMPILERCHECK=content" >> "$GITHUB_ENV"
           echo "OPENFLICKBASE_CCACHE=1" >> "$GITHUB_ENV"
           echo "OPENFLICKBASE_NATIVE_TOOLCHAIN=${{ steps.native_key.outputs.toolchain }}" >> "$GITHUB_ENV"
+      - name: Check filename matcher
+        run: |
+          mkdir -p "$RUNNER_TEMP/film-name-test"
+          javac -d "$RUNNER_TEMP/film-name-test" app/src/main/java/com/brouken/player/FilmName.java tests/FilmNameTest.java
+          java -cp "$RUNNER_TEMP/film-name-test" com.brouken.player.FilmNameTest
       - name: Build ARM64 APK
         run: ./gradlew :app:assembleLatestUniversalDebug -PabiFilter=arm64-v8a --build-cache --no-configuration-cache --stacktrace
       - name: Report compiler cache

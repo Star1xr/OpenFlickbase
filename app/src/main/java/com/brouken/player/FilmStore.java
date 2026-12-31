@@ -67,19 +67,6 @@ final class FilmStore {
         field(film, "edition", edition);
         return film;
     }
-    static String titleFromFile(String file) {
-        String s = file.replaceFirst("(?i)\\.(mp4|mkv|webm|avi|mov|m4v|ts)$", "");
-        s = s.replaceAll("[._]+", " ").replaceAll("(?i)\\s+(?:19|20)\\d{2}(?=\\s|$).*$", "")
-                .replaceAll("(?i)\\s+(?:extended(?: cut| version)?|director'?s cut|2160p|1080p|720p|WEB[- ]?DL|WEBRip|BluRay|x26[45])(?=\\s|$).*$", "")
-                .trim();
-        return s.isEmpty() ? file : s;
-    }
-    static String editionFromFile(String file) {
-        String s = file.toLowerCase(java.util.Locale.ROOT).replaceAll("[._-]+", " ");
-        if (s.contains("extended")) return "Extended cut";
-        if (s.contains("director") && s.contains("cut")) return "Director's cut";
-        return "";
-    }
-    static String key(Context c) { return prefs(c).getString("tmdb_key", ""); }
-    static void key(Context c, String key) { prefs(c).edit().putString("tmdb_key", key.trim()).apply(); }
+    static String titleFromFile(String file) { return FilmName.clean(file); }
+    static String editionFromFile(String file) { return FilmName.edition(file); }
 }
