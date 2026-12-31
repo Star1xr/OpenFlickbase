@@ -79,18 +79,28 @@ jobs:
           test -n "$apk"
           cp "$apk" dist/OpenFlickbase-arm64.apk
           sha256sum dist/OpenFlickbase-arm64.apk > dist/SHA256SUMS
-      - name: Publish test release
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          gh release create "build-${{ github.run_number }}-${{ github.run_attempt }}" \
-            dist/OpenFlickbase-arm64.apk dist/SHA256SUMS \
-            --target "${{ github.sha }}" --prerelease \
-            --title "OpenFlickbase test build ${{ github.run_number }}" \
-            --notes "ARM64 debug-signed APK from commit ${{ github.sha }}. Device testing is still required."
       - name: Upload APK artifact
+        id: artifact
         continue-on-error: true
         uses: actions/upload-artifact@v4
         with:
           name: OpenFlickbase-arm64
           path: dist/
+          if-no-files-found: error
+          retention-days: 3
+      - name: Attach APK to draft release
+        id: release
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "build-${{ github.run_number }}-${{ github.run_attempt }}" \
+            dist/OpenFlickbase-arm64.apk dist/SHA256SUMS \
+            --target "${{ github.sha }}" --draft --prerelease \
+            --title "OpenFlickbase test build ${{ github.run_number }}" \
+            --notes "ARM64 debug-signed APK from commit ${{ github.sha }}. Device testing is still required."
+      - name: Verify delivery
+        if: steps.artifact.outcome != 'success' && steps.release.outcome != 'success'
+        run: |
+          echo "::error::APK compiled successfully, but both GitHub artifact and release uploads failed."
+          exit 1
