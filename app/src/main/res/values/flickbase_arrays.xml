@@ -1,0 +1,8 @@
+<resources>
+<string-array name="flickbase_subtitle_color"><item>White</item><item>Warm yellow</item></string-array>
+<string-array name="flickbase_subtitle_color_values"><item>white</item><item>yellow</item></string-array>
+<string-array name="flickbase_subtitle_background"><item>Transparent</item><item>Dark translucent</item><item>Black</item></string-array>
+<string-array name="flickbase_subtitle_background_values"><item>none</item><item>dim</item><item>solid</item></string-array>
+<string-array name="flickbase_subtitle_edge"><item>Outline</item><item>Shadow</item><item>None</item></string-array>
+<string-array name="flickbase_subtitle_edge_values"><item>outline</item><item>shadow</item><item>none</item></string-array>
+</resources>

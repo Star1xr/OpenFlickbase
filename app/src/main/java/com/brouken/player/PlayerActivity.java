@@ -107,8 +107,6 @@ import androidx.media3.ui.TimeBar;
 
 import com.brouken.player.dtpv.DoubleTapPlayerView;
 import com.brouken.player.dtpv.youtube.YouTubeOverlay;
-import com.getkeepsafe.taptargetview.TapTarget;
-import com.getkeepsafe.taptargetview.TapTargetView;
 import com.google.android.material.snackbar.Snackbar;
 
 import java.io.File;
@@ -167,7 +165,6 @@ public class PlayerActivity extends Activity {
 
     private CoordinatorLayout coordinatorLayout;
     private TextView titleView;
-    private ImageButton buttonOpen;
     private ImageButton buttonPiP;
     private ImageButton buttonAspectRatio;
     private ImageButton buttonRotation;
@@ -265,7 +262,8 @@ public class PlayerActivity extends Activity {
         final String type = launchIntent.getType();
 
         if ("com.brouken.player.action.SHORTCUT_VIDEOS".equals(action)) {
-            openFile(Utils.getMoviesFolderUri());
+            startActivity(new Intent(this,LibraryActivity.class));
+            finish();
         } else if (Intent.ACTION_SEND.equals(action) && "text/plain".equals(type)) {
             String text = launchIntent.getStringExtra(Intent.EXTRA_TEXT);
             if (text != null) {
@@ -388,22 +386,6 @@ public class PlayerActivity extends Activity {
             }
         });
 
-        buttonOpen = new ImageButton(this, null, 0, R.style.ExoStyledControls_Button_Bottom);
-        buttonOpen.setImageResource(R.drawable.ic_folder_open_24dp);
-        buttonOpen.setId(View.generateViewId());
-        buttonOpen.setContentDescription(getString(R.string.button_open));
-
-        buttonOpen.setOnClickListener(view -> openFile(mPrefs.mediaUri));
-
-        buttonOpen.setOnLongClickListener(view -> {
-            if (!isTvBox && mPrefs.askScope) {
-                askForScope(true, false);
-            } else {
-                loadSubtitleFile(mPrefs.mediaUri);
-            }
-            return true;
-        });
-
         if (Utils.isPiPSupported(this)) {
             // TODO: Android 12 improvements:
             // https://developer.android.com/about/versions/12/features/pip-improvements
@@ -462,14 +444,13 @@ public class PlayerActivity extends Activity {
         titleView.setTextColor(Color.WHITE);
         titleView.setLayoutParams(new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         titleView.setPadding(titleViewPaddingHorizontal, titleViewPaddingVertical, titleViewPaddingHorizontal, titleViewPaddingVertical);
-        titleView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 19);
+        titleView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
         titleView.setTypeface(android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL));
-        if (launchIntent.hasExtra(FilmStore.EXTRA_FILM_TITLE)) {
-            titleView.setCompoundDrawablesWithIntrinsicBounds(R.drawable.flickbase_back, 0, 0, 0);
-            titleView.setCompoundDrawablePadding(Utils.dpToPx(12));
-            titleView.setOnClickListener(v -> finish());
-            titleView.setContentDescription("Return to Library");
-        }
+        titleView.setCompoundDrawablesWithIntrinsicBounds(R.drawable.flickbase_back,0,0,0);
+        titleView.setCompoundDrawablePadding(Utils.dpToPx(12));
+        titleView.setOnClickListener(v -> finish());
+        titleView.setContentDescription("Return to previous screen");
+        titleView.setMinHeight(Utils.dpToPx(48));
         titleView.setVisibility(View.GONE);
         titleView.setMaxLines(1);
         titleView.setEllipsize(TextUtils.TruncateAt.END);
@@ -500,6 +481,7 @@ public class PlayerActivity extends Activity {
         }
 
         controlView = playerView.findViewById(R.id.exo_controller);
+        controlView.setAnimationEnabled(true);
         controlView.setOnApplyWindowInsetsListener((view, windowInsets) -> {
             if (windowInsets != null) {
                 if (Build.VERSION.SDK_INT >= 31) {
@@ -684,8 +666,7 @@ public class PlayerActivity extends Activity {
         });
 
         exoSubtitle.setOnLongClickListener(v -> {
-            enableRotation();
-            safelyStartActivityForResult(new Intent(Settings.ACTION_CAPTIONING_SETTINGS), REQUEST_SYSTEM_CAPTIONS);
+            startActivityForResult(new Intent(this,SettingsActivity.class).putExtra("page","subtitles"), REQUEST_SETTINGS);
             return true;
         });
 
@@ -694,7 +675,6 @@ public class PlayerActivity extends Activity {
         final HorizontalScrollView horizontalScrollView = (HorizontalScrollView) getLayoutInflater().inflate(R.layout.controls, null);
         final LinearLayout controls = horizontalScrollView.findViewById(R.id.controls);
 
-        controls.addView(buttonOpen);
         controls.addView(exoSubtitle);
         controls.addView(buttonAspectRatio);
         if (Utils.isPiPSupported(this) && buttonPiP != null) {
@@ -732,31 +712,18 @@ public class PlayerActivity extends Activity {
                 // https://developer.android.com/training/system-ui/immersive
                 Utils.toggleSystemUi(PlayerActivity.this, playerView, visibility == View.VISIBLE);
                 if (visibility == View.VISIBLE) {
+                    View center = controlView.findViewById(R.id.exo_center_controls);
+                    center.animate().cancel();center.setScaleX(.94f);center.setScaleY(.94f);
+                    center.animate().scaleX(1f).scaleY(1f).setDuration(180)
+                        .setInterpolator(new android.view.animation.DecelerateInterpolator()).start();
+                    titleView.animate().cancel();titleView.setTranslationY(-Utils.dpToPx(5));
+                    titleView.animate().translationY(0).setDuration(180).start();
                     // Because when using dpad controls, focus resets to first item in bottom controls bar
                     findViewById(R.id.exo_play_pause).requestFocus();
                 }
 
                 if (controllerVisible && playerView.isControllerFullyVisible()) {
-                    if (mPrefs.firstRun && !getIntent().hasExtra(FilmStore.EXTRA_FILM_TITLE)) {
-                        TapTargetView.showFor(PlayerActivity.this,
-                                TapTarget.forView(buttonOpen, getString(R.string.onboarding_open_title), getString(R.string.onboarding_open_description))
-                                        .outerCircleColor(R.color.green)
-                                        .targetCircleColor(R.color.white)
-                                        .titleTextSize(22)
-                                        .titleTextColor(R.color.white)
-                                        .descriptionTextSize(14)
-                                        .cancelable(true),
-                                new TapTargetView.Listener() {
-                                    @Override
-                                    public void onTargetClick(TapTargetView view) {
-                                        super.onTargetClick(view);
-                                        buttonOpen.performClick();
-                                    }
-                                });
-                        // TODO: Explain gestures?
-                        //  "Use vertical and horizontal gestures to change brightness, volume and seek in video"
-                        mPrefs.markFirstRun();
-                    }
+                    if (mPrefs.firstRun) mPrefs.markFirstRun();
                     if (errorToShow != null) {
                         showError(errorToShow);
                         errorToShow = null;
@@ -1440,7 +1407,7 @@ public class PlayerActivity extends Activity {
 
             ((DoubleTapPlayerView)playerView).setDoubleTapEnabled(true);
 
-            if (!apiAccess) {
+            if (!apiAccess && !getIntent().hasExtra(FilmStore.EXTRA_FILM_TITLE)) {
                 if (nextUriThread != null) {
                     nextUriThread.interrupt();
                 }
@@ -2059,26 +2026,17 @@ public class PlayerActivity extends Activity {
     }
 
     void updateSubtitleStyle(final Context context) {
-        final CaptioningManager captioningManager = (CaptioningManager) getSystemService(Context.CAPTIONING_SERVICE);
-        final SubtitleView subtitleView = playerView.getSubtitleView();
-        final boolean isTablet = Utils.isTablet(context);
-        subtitlesScale = SubtitleUtils.normalizeFontScale(captioningManager.getFontScale(), isTvBox || isTablet);
-        if (subtitleView != null) {
-            final CaptioningManager.CaptionStyle userStyle = captioningManager.getUserStyle();
-            final CaptionStyleCompat userStyleCompat = CaptionStyleCompat.createFromCaptionStyle(userStyle);
-            subtitleBackgroundPaint.setColor(userStyle.hasBackgroundColor() ? userStyleCompat.backgroundColor : Color.TRANSPARENT);
-            subtitleEdgeType = userStyle.hasEdgeType() ? userStyleCompat.edgeType : CaptionStyleCompat.EDGE_TYPE_OUTLINE;
-            final CaptionStyleCompat captionStyle = new CaptionStyleCompat(
-                    userStyle.hasForegroundColor() ? userStyleCompat.foregroundColor : Color.WHITE,
-                    Color.TRANSPARENT,
-                    userStyle.hasWindowColor() ? userStyleCompat.windowColor : Color.TRANSPARENT,
-                    subtitleEdgeType,
-                    userStyle.hasEdgeColor() ? userStyleCompat.edgeColor : Color.BLACK,
-                    Typeface.create(userStyleCompat.typeface != null ? userStyleCompat.typeface : Typeface.DEFAULT,
-                            mPrefs.subtitleStyleBold ? Typeface.BOLD : Typeface.NORMAL));
-            subtitleView.setStyle(captionStyle);
-            subtitleView.setApplyEmbeddedStyles(mPrefs.subtitleStyleEmbedded);
-            subtitleView.setBottomPaddingFraction(SubtitleView.DEFAULT_BOTTOM_PADDING_FRACTION * 2f / 3f);
+        SubtitleAppearance appearance=new SubtitleAppearance(context);
+        final SubtitleView subtitleView=playerView.getSubtitleView();
+        subtitlesScale=appearance.scale();
+        if(subtitleView!=null){
+            CaptionStyleCompat style=appearance.style(false);
+            subtitleBackgroundPaint.setColor(appearance.background());
+            subtitleEdgeType=style.edgeType;
+            subtitleView.setStyle(style);
+            subtitleView.setApplyEmbeddedStyles(appearance.embedded());
+            subtitleView.setApplyEmbeddedFontSizes(appearance.embedded());
+            subtitleView.setBottomPaddingFraction(appearance.bottom());
         }
         setSubtitleTextSize();
     }
@@ -2288,7 +2246,7 @@ public class PlayerActivity extends Activity {
 
     void setEndControlsVisible(boolean visible) {
         final int deleteVisible = (visible && haveMedia && (mPrefs.mediaUri == null || FilmStore.get(this, mPrefs.mediaUri.toString()) == null) && Utils.isDeletable(this, mPrefs.mediaUri)) ? View.VISIBLE : View.INVISIBLE;
-        final int nextVisible = (visible && haveMedia && (nextUri != null || (mPrefs.askScope && !isTvBox))) ? View.VISIBLE : View.INVISIBLE;
+        final int nextVisible = (visible && haveMedia && !getIntent().hasExtra(FilmStore.EXTRA_FILM_TITLE) && (nextUri != null || (mPrefs.askScope && !isTvBox))) ? View.VISIBLE : View.INVISIBLE;
         findViewById(R.id.delete).setVisibility(deleteVisible);
         findViewById(R.id.next).setVisibility(nextVisible);
     }

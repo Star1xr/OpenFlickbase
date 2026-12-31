@@ -701,7 +701,7 @@
             android:name=".SettingsActivity"
             android:exported="true"
             android:label="@string/pref_title"
-            android:parentActivityName=".PlayerActivity"
+            android:parentActivityName=".LibraryActivity"
             android:screenOrientation="locked"
             android:theme="@style/Theme.Flickbase" >
             <intent-filter>
