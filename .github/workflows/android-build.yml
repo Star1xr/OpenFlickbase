@@ -70,7 +70,7 @@ jobs:
       - name: Check filename matcher
         run: |
           mkdir -p "$RUNNER_TEMP/film-name-test"
-          javac -d "$RUNNER_TEMP/film-name-test" app/src/main/java/com/brouken/player/FilmName.java app/src/main/java/com/brouken/player/FilmIdentity.java tests/FilmNameTest.java tests/FilmIdentityTest.java
+          javac -d "$RUNNER_TEMP/film-name-test" app/src/main/java/com/brouken/player/FilmName.java app/src/main/java/com/brouken/player/FilmIdentity.java app/src/main/java/com/brouken/player/FilmAvailability.java tests/FilmNameTest.java tests/FilmIdentityTest.java
           java -cp "$RUNNER_TEMP/film-name-test" com.brouken.player.FilmNameTest
           java -cp "$RUNNER_TEMP/film-name-test" com.brouken.player.FilmIdentityTest
       - name: Build ARM64 APK with persistent signing key

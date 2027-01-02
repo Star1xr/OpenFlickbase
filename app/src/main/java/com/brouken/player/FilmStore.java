@@ -122,6 +122,23 @@ final class FilmStore {
         prefs(c).edit().putStringSet("excluded",excluded).putString("films",new JSONArray(films).toString()).apply();
         return chosen;
     }
+    static synchronized JSONObject replaceFile(Context c,String original,FilmIdentity picked,java.util.Map<String,FilmIdentity> known){
+        List<JSONObject> films=list(c);
+        JSONObject chosen=null;
+        for(JSONObject film:films)if(original.equals(film.optString("uri"))){chosen=film;break;}
+        if(chosen==null)return null;
+        java.util.Set<String> excluded=new java.util.HashSet<>(prefs(c).getStringSet("excluded",java.util.Collections.emptySet()));
+        excluded.addAll(keys(saved(chosen)));
+        for(JSONObject film:new ArrayList<>(films)){
+            if(film==chosen)continue;
+            FilmIdentity info=identity(film,known.get(film.optString("uri")));
+            if(same(picked,info)){merge(chosen,film);films.remove(film);}
+        }
+        field(chosen,"uri",picked.uri);chosen.remove("scanFolder");remember(chosen,picked);
+        excluded.removeAll(keys(picked));
+        prefs(c).edit().putStringSet("excluded",excluded).putString("films",new JSONArray(films).toString()).apply();
+        return chosen;
+    }
     static final class Changes {
         final List<JSONObject> added=new ArrayList<>(),removed=new ArrayList<>();
         final java.util.Set<String> unavailable=new java.util.HashSet<>();
@@ -142,8 +159,11 @@ final class FilmStore {
         List<JSONObject> films=list(c),kept=new ArrayList<>();
         List<FilmFiles.Entry> discovered=new ArrayList<>();
         for(FilmFiles.Entry e:scan.entries){
-            boolean already=false;for(FilmFiles.Entry previous:discovered)if(same(e.identity,previous.identity)){already=true;break;}
-            if(!already)discovered.add(e);
+            if(e.status==FilmFiles.Status.MISSING||statuses.get(e.uri)==FilmFiles.Status.MISSING)continue;
+            int existing=-1;
+            for(int i=0;i<discovered.size();i++)if(same(e.identity,discovered.get(i).identity)){existing=i;break;}
+            if(existing<0)discovered.add(e);
+            else if(e.status==FilmFiles.Status.AVAILABLE&&discovered.get(existing).status!=FilmFiles.Status.AVAILABLE)discovered.set(existing,e);
         }
         java.util.Set<String> present=new java.util.HashSet<>();
         java.util.Set<String> excluded=prefs(c).getStringSet("excluded",java.util.Collections.emptySet());
@@ -151,6 +171,7 @@ final class FilmStore {
             String uri=f.optString("uri");FilmIdentity info=identity(f,identities.get(uri));
             FilmFiles.Status status=statuses.get(uri);
             FilmFiles.Entry entry=match(info,discovered);
+            if(entry!=null&&entry.status!=FilmFiles.Status.AVAILABLE&&status==FilmFiles.Status.MISSING)entry=null;
             String root=FilmFiles.folderPath(folder);
             boolean inside=folder.equals(f.optString("scanFolder"))||(!root.isEmpty()&&info.path.startsWith(root+"/"));
             boolean absent=scan.complete&&!folder.isEmpty()&&inside&&entry==null
@@ -169,8 +190,8 @@ final class FilmStore {
             }
             if(entry!=null){
                 field(f,"scanFolder",folder);
-                if(!uri.equals(entry.uri)){changes.relinked.put(uri,entry.uri);field(f,"uri",entry.uri);uri=entry.uri;status=null;}
-                info=entry.identity;present.add(entry.uri);
+                if(!uri.equals(entry.uri)&&entry.status==FilmFiles.Status.AVAILABLE){changes.relinked.put(uri,entry.uri);field(f,"uri",entry.uri);uri=entry.uri;status=entry.status;}
+                if(uri.equals(entry.uri))info=entry.identity;present.add(entry.uri);
             }
             remember(f,info);
             JSONObject duplicate=null;
@@ -183,7 +204,7 @@ final class FilmStore {
             if(status==FilmFiles.Status.UNAVAILABLE||status==FilmFiles.Status.MISSING)changes.unavailable.add(uri);
         }
         for(FilmFiles.Entry entry:discovered){
-            if(present.contains(entry.uri)||!java.util.Collections.disjoint(excluded,keys(entry.identity)))continue;
+            if(entry.status!=FilmFiles.Status.AVAILABLE||present.contains(entry.uri)||!java.util.Collections.disjoint(excluded,keys(entry.identity)))continue;
             JSONObject movie=newFilm(Uri.parse(entry.uri),titleFromFile(entry.name),editionFromFile(entry.name));
             field(movie,"yearHint",FilmName.year(entry.name));field(movie,"scanFolder",folder);remember(movie,entry.identity);
             kept.add(0,movie);changes.added.add(movie);
