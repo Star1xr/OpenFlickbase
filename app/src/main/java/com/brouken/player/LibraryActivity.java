@@ -157,14 +157,16 @@ public final class LibraryActivity extends AppCompatActivity {
             FilmFiles.Scan scan=FilmFiles.scan(app,folder);
             if(Thread.currentThread().isInterrupted())return;
             java.util.Map<String,FilmFiles.Status> status=new java.util.HashMap<>();
+            java.util.Map<String,FilmIdentity> identities=new java.util.HashMap<>();
             for(JSONObject f:snapshot){
                 if(Thread.currentThread().isInterrupted())return;
                 String uri=f.optString("uri");status.put(uri,FilmFiles.probe(app,uri));
+                identities.put(uri,FilmFiles.describe(app,uri,f.optString("fileName"),f.optLong("fileSize",-1)));
             }
             runOnUiThread(()->{
                 if(token!=scanToken||!foreground||isDestroyed()||isFinishing())return;
-                FilmStore.Changes changes=FilmStore.reconcile(this,folder,scan,status);
-                boolean changed=!unavailableFiles.equals(changes.unavailable)||!changes.added.isEmpty()||!changes.removed.isEmpty()||!changes.relinked.isEmpty();
+                FilmStore.Changes changes=FilmStore.reconcile(this,folder,scan,status,identities);
+                boolean changed=!unavailableFiles.equals(changes.unavailable)||!changes.added.isEmpty()||!changes.removed.isEmpty()||!changes.relinked.isEmpty()||changes.duplicates>0;
                 if(selected!=null&&changes.relinked.containsKey(selected))selected=changes.relinked.get(selected);
                 unavailableFiles.clear();unavailableFiles.addAll(changes.unavailable);
                 if(!changes.removed.isEmpty())removedFilms(changes.removed);
@@ -172,7 +174,8 @@ public final class LibraryActivity extends AppCompatActivity {
                 if(!changes.added.isEmpty()){
                     toast(changes.added.size()==1?"1 film added":changes.added.size()+" films added");
                     // Metadata lookup is queued below, including previously unresolved scanned films.
-                }else if(manual)toast(scan.complete?"Scan complete":"Some files could not be scanned");
+                }else if(changes.duplicates>0)toast(changes.duplicates==1?"Duplicate film merged":"Duplicate films merged");
+                else if(manual)toast(scan.complete?"Scan complete":"Some files could not be scanned");
                 else if(!scan.complete&&!folder.isEmpty())toast("Film folder is unavailable. Your library was kept.");
                 List<JSONObject> unresolved=new java.util.ArrayList<>();
                 for(JSONObject film:FilmStore.list(this)){
@@ -541,12 +544,24 @@ public final class LibraryActivity extends AppCompatActivity {
         try {getContentResolver().takePersistableUriPermission(uri,Intent.FLAG_GRANT_READ_URI_PERMISSION);}
         catch(SecurityException e){toast("Choose a file from a provider that supports persistent access.");return;}
         if(request==ADD){
-            FilmStore.include(this,uri.toString());
-            JSONObject film=FilmStore.findDocument(this,uri.toString());
-            if(film!=null&&!uri.toString().equals(film.optString("uri"))){film=FilmStore.replaceUri(this,film.optString("uri"),uri.toString());}
-            if(film==null){String file=fileName(uri);film=FilmStore.newFilm(uri,FilmStore.titleFromFile(file),FilmStore.editionFromFile(file));FilmStore.field(film,"yearHint",FilmName.year(file));FilmStore.put(this,film);}
-            selected=uri.toString();unavailableFiles.remove(selected);render(true);
-            if(film.optString("imdbId").isEmpty()&&autoAttempted.add(selected))matchFilm(film,film.optString("title"),true);
+            String value=uri.toString();android.content.Context app=getApplicationContext();
+            List<JSONObject> snapshot=FilmStore.list(this);
+            scanExecutor.execute(()->{
+                FilmIdentity picked=FilmFiles.describe(app,value,"",-1);
+                java.util.Map<String,FilmIdentity> known=new java.util.HashMap<>();
+                for(JSONObject f:snapshot){
+                    String existing=f.optString("uri");
+                    known.put(existing,FilmFiles.describe(app,existing,f.optString("fileName"),f.optLong("fileSize",-1)));
+                }
+                runOnUiThread(()->{
+                    if(isDestroyed()||isFinishing())return;
+                    // Retire an older scan snapshot before writing a new document grant.
+                    scanToken++;if(scanTask!=null)scanTask.cancel(true);
+                    JSONObject film=FilmStore.importFilm(this,picked,known);
+                    selected=film.optString("uri");unavailableFiles.remove(selected);render(true);
+                    if(film.optString("imdbId").isEmpty()&&autoAttempted.add(selected))matchFilm(film,film.optString("title"),true);
+                });
+            });
         }else if(selected!=null){
             JSONObject film=FilmStore.get(this,selected);if(film==null)return;
             FilmStore.field(film,request==ART?"localArt":"subtitle",uri.toString());FilmStore.put(this,film);render(false);
@@ -572,7 +587,7 @@ public final class LibraryActivity extends AppCompatActivity {
                 JSONObject current=FilmStore.get(this,key);if(current==null)return;
                 if(status==FilmFiles.Status.MISSING){
                     java.util.Map<String,FilmFiles.Status> statuses=new java.util.HashMap<>();statuses.put(key,status);
-                    FilmStore.Changes changes=FilmStore.reconcile(this,"",new FilmFiles.Scan(),statuses);
+                    FilmStore.Changes changes=FilmStore.reconcile(this,"",new FilmFiles.Scan(),statuses,java.util.Collections.emptyMap());
                     removedFilms(changes.removed);return;
                 }
                 if(status!=FilmFiles.Status.AVAILABLE){

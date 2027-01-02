@@ -55,6 +55,7 @@ public class CustomPlayerView extends PlayerView implements GestureDetector.OnGe
     private boolean isHandledLongPress = false;
     private ExoPlayer holdPlayer;
     private PlaybackParameters speedBeforeHold;
+    private SpeedChevrons speedChevrons;
     public long keySeekStart = -1;
     public int volumeUpsInRow = 0;
 
@@ -108,6 +109,7 @@ public class CustomPlayerView extends PlayerView implements GestureDetector.OnGe
     }
 
     public void clearIcon() {
+        if(speedChevrons!=null){speedChevrons.stop();speedChevrons=null;}
         exoErrorMessage.setCompoundDrawablesWithIntrinsicBounds(0, 0, 0, 0);
         setHighlight(false);
     }
@@ -336,6 +338,9 @@ public class CustomPlayerView extends PlayerView implements GestureDetector.OnGe
         player.setPlaybackSpeed(2f);
         isHandledLongPress=true;clearIcon();removeCallbacks(textClearRunnable);
         setCustomErrorMessage("2×");
+        speedChevrons=new SpeedChevrons();speedChevrons.setBounds(0,0,Utils.dpToPx(30),Utils.dpToPx(24));
+        exoErrorMessage.setCompoundDrawables(null,null,speedChevrons,null);
+        exoErrorMessage.setCompoundDrawablePadding(Utils.dpToPx(5));speedChevrons.start();
     }
 
     @Override
