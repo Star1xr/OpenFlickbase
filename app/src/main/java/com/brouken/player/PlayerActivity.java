@@ -170,6 +170,7 @@ public class PlayerActivity extends Activity {
 
     private CoordinatorLayout coordinatorLayout;
     private TextView titleView;
+    private TextView speedControl;
     private ImageButton buttonPiP;
     private ImageButton buttonAspectRatio;
     private ImageButton buttonRotation;
@@ -681,7 +682,7 @@ public class PlayerActivity extends Activity {
         controls.setBackgroundResource(R.drawable.flickbase_player_group);controls.setPadding(Utils.dpToPx(2),0,Utils.dpToPx(2),0);
 
         // Track controls across the top; fit, rotation and PiP remain at the bottom.
-        final TextView speed=createSpeedControl();
+        final TextView speed=createSpeedControl();speedControl=speed;
         speed.setContentDescription("Playback speed");speed.setOnClickListener(v->{
             if(player!=null){
                 View content=FlickDialogs.speedContent(this,player.getPlaybackParameters().speed,value->{
@@ -707,6 +708,19 @@ public class PlayerActivity extends Activity {
         }
         if (!isTvBox) {
             controls.addView(buttonRotation);
+        }
+        if(!isTvBox){
+            ImageButton lock=new ImageButton(this,null,0,R.style.ExoStyledControls_Button_Bottom);
+            lock.setImageResource(R.drawable.ic_lock_24dp);
+            lock.setContentDescription("Lock controls");
+            lock.setOnClickListener(v->{
+                playerView.stopSpeedHold();
+                locked=true;playerView.hideController();
+                Utils.showText(playerView,"",CustomPlayerView.MESSAGE_TIMEOUT_LONG);
+                playerView.setIconLock(true);
+            });
+            controls.addView(lock,new LinearLayout.LayoutParams(Utils.dpToPx(44),Utils.dpToPx(40)));
+            decoratePlayerAction(lock);
         }
         decoratePlayerAction(buttonAspectRatio);
         if(buttonPiP!=null)decoratePlayerAction(buttonPiP);
@@ -807,6 +821,7 @@ public class PlayerActivity extends Activity {
 
     @Override
     protected void onPause() {
+        playerView.stopSpeedHold();
         super.onPause();
         savePlayer();
     }
@@ -1484,6 +1499,7 @@ public class PlayerActivity extends Activity {
     }
 
     public void releasePlayer(boolean save) {
+        if(playerView!=null)playerView.stopSpeedHold();
         if (save) {
             savePlayer();
         }
@@ -1509,6 +1525,9 @@ public class PlayerActivity extends Activity {
     }
 
     private class PlayerListener implements Player.Listener {
+        @Override public void onPlaybackParametersChanged(androidx.media3.common.PlaybackParameters parameters){
+            if(speedControl!=null){float value=parameters.speed;speedControl.setText(value==1f?"1×":Float.toString(value)+"×");}
+        }
         @Override
         public void onCues(CueGroup cueGroup) {
             final List<Cue> cues = new ArrayList<>();

@@ -15,6 +15,8 @@ import android.widget.TextView;
 
 import androidx.core.view.GestureDetectorCompat;
 import androidx.media3.common.C;
+import androidx.media3.common.PlaybackParameters;
+import androidx.media3.exoplayer.ExoPlayer;
 import androidx.media3.exoplayer.SeekParameters;
 import androidx.media3.ui.AspectRatioFrameLayout;
 import androidx.media3.ui.DefaultTimeBar;
@@ -51,6 +53,8 @@ public class CustomPlayerView extends PlayerView implements GestureDetector.OnGe
     private boolean restorePlayState;
     private boolean canScale = true;
     private boolean isHandledLongPress = false;
+    private ExoPlayer holdPlayer;
+    private PlaybackParameters speedBeforeHold;
     public long keySeekStart = -1;
     public int volumeUpsInRow = 0;
 
@@ -106,6 +110,32 @@ public class CustomPlayerView extends PlayerView implements GestureDetector.OnGe
     public void clearIcon() {
         exoErrorMessage.setCompoundDrawablesWithIntrinsicBounds(0, 0, 0, 0);
         setHighlight(false);
+    }
+
+    @Override
+    public boolean dispatchTouchEvent(MotionEvent ev) {
+        int action=ev.getActionMasked();
+        // The double-tap detector can consume UP/CANCEL before onTouchEvent.
+        if(action==MotionEvent.ACTION_UP||action==MotionEvent.ACTION_CANCEL||action==MotionEvent.ACTION_POINTER_DOWN)
+            stopSpeedHold();
+        return super.dispatchTouchEvent(ev);
+    }
+
+    public void stopSpeedHold() {
+        ExoPlayer held=holdPlayer;PlaybackParameters before=speedBeforeHold;
+        holdPlayer=null;speedBeforeHold=null;
+        if(held!=null) {
+            if(PlayerActivity.player==held&&before!=null)held.setPlaybackParameters(before);
+            setCustomErrorMessage(null);clearIcon();
+        }
+    }
+
+    @Override protected void onDetachedFromWindow(){
+        stopSpeedHold();super.onDetachedFromWindow();
+    }
+    @Override public void onWindowFocusChanged(boolean hasFocus){
+        if(!hasFocus)stopSpeedHold();
+        super.onWindowFocusChanged(hasFocus);
     }
 
     @Override
@@ -202,6 +232,7 @@ public class CustomPlayerView extends PlayerView implements GestureDetector.OnGe
 
     @Override
     public boolean onScroll(MotionEvent motionEvent, MotionEvent motionEvent1, float distanceX, float distanceY) {
+        if(holdPlayer!=null)return true;
         if (mScaleDetector.isInProgress() || PlayerActivity.player == null || PlayerActivity.locked)
             return false;
 
@@ -297,16 +328,14 @@ public class CustomPlayerView extends PlayerView implements GestureDetector.OnGe
 
     @Override
     public void onLongPress(MotionEvent motionEvent) {
-        if (PlayerActivity.locked || (getPlayer() != null && getPlayer().isPlaying())) {
-            PlayerActivity.locked = !PlayerActivity.locked;
-            isHandledLongPress = true;
-            Utils.showText(this, "", MESSAGE_TIMEOUT_LONG);
-            setIconLock(PlayerActivity.locked);
-
-            if (PlayerActivity.locked && PlayerActivity.controllerVisible) {
-                hideController();
-            }
-        }
+        ExoPlayer player=PlayerActivity.player;
+        if(PlayerActivity.locked||!handleTouch||player==null||!player.isPlaying()
+            ||motionEvent.getX()<getWidth()/2f||gestureOrientation!=Orientation.UNKNOWN||mScaleDetector.isInProgress())return;
+        if(holdPlayer!=null)return;
+        holdPlayer=player;speedBeforeHold=player.getPlaybackParameters();
+        player.setPlaybackSpeed(2f);
+        isHandledLongPress=true;clearIcon();removeCallbacks(textClearRunnable);
+        setCustomErrorMessage("2×");
     }
 
     @Override
@@ -334,6 +363,7 @@ public class CustomPlayerView extends PlayerView implements GestureDetector.OnGe
 
     @Override
     public boolean onScaleBegin(ScaleGestureDetector scaleGestureDetector) {
+        stopSpeedHold();
         if (PlayerActivity.locked)
             return false;
 

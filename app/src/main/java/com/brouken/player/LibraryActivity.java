@@ -45,7 +45,15 @@ import java.util.List;
 
 public final class LibraryActivity extends AppCompatActivity {
     private int BG,PANEL,TEXT,MUTE,ACCENT,ON_ACCENT;
-    private static final int ADD = 901, ART = 902, SUB = 903;
+    private static final int ADD = 901, ART = 902, SUB = 903, FOLDER = 904;
+    private static final String SCAN_FOLDER="scanFolder", SCAN_DEFERRED="scanFolderDeferred";
+    private final java.util.concurrent.ExecutorService scanExecutor=java.util.concurrent.Executors.newFixedThreadPool(2);
+    private final java.util.Set<String> unavailableFiles=new java.util.HashSet<>();
+    private final java.util.Set<String> scannedMetadataAttempted=new java.util.HashSet<>();
+    private java.util.concurrent.Future<?> scanTask;
+    private int scanToken;
+    private boolean foreground,setupShown,checkingPlay;
+    private RecyclerView filmGrid;
     private String selected;
     private String lastRenderedSelected;
     private String lastRenderedGenre;
@@ -73,7 +81,7 @@ public final class LibraryActivity extends AppCompatActivity {
         getWindow().setStatusBarColor(BG);
         getWindow().setNavigationBarColor(BG);
         sort=Math.max(0,Math.min(4,FlickTheme.prefs(this).getInt("flickSort",0)));
-        if (saved != null) { selected = saved.getString("selected"); genre=saved.getString("genre","");sort=saved.getInt("sort",0); }
+        if (saved != null) { selected = saved.getString("selected"); genre=saved.getString("genre","");sort=saved.getInt("sort",0);setupShown=saved.getBoolean("setupShown"); }
         drawer = new DrawerLayout(this);
         scene = new FrameLayout(this); scene.setBackgroundColor(BG);
         drawer.addView(scene, new DrawerLayout.LayoutParams(-1,-1));
@@ -90,6 +98,7 @@ public final class LibraryActivity extends AppCompatActivity {
         LinearLayout menu=vertical();menu.setPadding(dp(10),dp(24),dp(10),dp(20));menuScroll.addView(menu);
         TextView name=label("OpenFlickbase",20,TEXT,true);name.setPadding(dp(14),dp(10),dp(10),dp(18));menu.addView(name);
         drawerRow(menu,"Library",R.drawable.flickbase_library,()->{selected=null;genre="";render(true);});
+        drawerRow(menu,"Scan folder",R.drawable.flickbase_library,()->folderMenu());
         drawerRow(menu,"Appearance",R.drawable.flickbase_palette,()->FlickDialogs.theme(this));
         drawerRow(menu,"Settings",R.drawable.flickbase_settings,()->openSettings("settings"));
         drawerRow(menu,"Subtitles",R.drawable.flickbase_subtitles,()->FlickDialogs.subtitles(this,null));
@@ -101,8 +110,124 @@ public final class LibraryActivity extends AppCompatActivity {
         });
         setContentView(drawer);
     }
-    @Override protected void onResume() { super.onResume(); render(false); }
-    @Override protected void onSaveInstanceState(Bundle out) { out.putString("selected", selected); out.putString("genre",genre);out.putInt("sort",sort); super.onSaveInstanceState(out); }
+    @Override protected void onResume() {
+        super.onResume();foreground=true;render(false);scanLibrary(false);
+        if(scanFolder().isEmpty()&&!setupShown&&!FlickTheme.prefs(this).getBoolean(SCAN_DEFERRED,false)){
+            setupShown=true;
+            showDialog(new MaterialAlertDialogBuilder(this).setTitle("Choose your film folder")
+                .setMessage("OpenFlickbase can find films in a folder whenever you open the app. You can still add films one at a time.")
+                .setPositiveButton("Choose folder",(d,i)->chooseFolder())
+                .setNeutralButton("Remind me next launch",null)
+                .setNegativeButton("Do it later",(d,i)->{FlickTheme.prefs(this).edit().putBoolean(SCAN_DEFERRED,true).apply();toast("You can set this up under Scan folder.");}));
+        }
+    }
+    @Override protected void onPause(){foreground=false;super.onPause();}
+    private String scanFolder(){return FlickTheme.prefs(this).getString(SCAN_FOLDER,"");}
+    private void chooseFolder(){
+        Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);
+        i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION|Intent.FLAG_GRANT_PREFIX_URI_PERMISSION);
+        try{startActivityForResult(i,FOLDER);}catch(RuntimeException e){toast("No folder picker available");}
+    }
+    private void folderMenu(){
+        String folder=scanFolder();
+        if(folder.isEmpty()){
+            showDialog(new MaterialAlertDialogBuilder(this).setTitle("Scan folder")
+                .setMessage("Choose a folder to automatically find films each time you open OpenFlickbase.")
+                .setPositiveButton("Choose folder",(d,i)->chooseFolder()).setNegativeButton("Cancel",null));
+            return;
+        }
+        showDialog(new MaterialAlertDialogBuilder(this).setTitle("Film folder")
+            .setMessage("Films in the selected folder and its subfolders are scanned automatically.")
+            .setItems(new String[]{"Scan now","Change folder","Stop scanning"},(d,i)->{
+                if(i==0)scanLibrary(true);
+                else if(i==1)chooseFolder();
+                else{FlickTheme.prefs(this).edit().remove(SCAN_FOLDER).putBoolean(SCAN_DEFERRED,true).apply();
+                    scanToken++;if(scanTask!=null)scanTask.cancel(true);toast("Folder scanning stopped. Your library is unchanged.");}
+            }).setNegativeButton("Cancel",null));
+    }
+    private void scanLibrary(boolean manual){
+        if(!foreground||isFinishing()||isDestroyed())return;
+        final String folder=scanFolder();
+        final List<JSONObject> snapshot=FilmStore.list(this);
+        final int token=++scanToken;
+        if(scanTask!=null)scanTask.cancel(true);
+        if(manual)toast("Scanning films...");
+        android.content.Context app=getApplicationContext();
+        scanTask=scanExecutor.submit(()->{
+            FilmFiles.Scan scan=FilmFiles.scan(app,folder);
+            if(Thread.currentThread().isInterrupted())return;
+            java.util.Map<String,FilmFiles.Status> status=new java.util.HashMap<>();
+            for(JSONObject f:snapshot){
+                if(Thread.currentThread().isInterrupted())return;
+                String uri=f.optString("uri");status.put(uri,FilmFiles.probe(app,uri));
+            }
+            runOnUiThread(()->{
+                if(token!=scanToken||!foreground||isDestroyed()||isFinishing())return;
+                FilmStore.Changes changes=FilmStore.reconcile(this,folder,scan,status);
+                boolean changed=!unavailableFiles.equals(changes.unavailable)||!changes.added.isEmpty()||!changes.removed.isEmpty()||!changes.relinked.isEmpty();
+                if(selected!=null&&changes.relinked.containsKey(selected))selected=changes.relinked.get(selected);
+                unavailableFiles.clear();unavailableFiles.addAll(changes.unavailable);
+                if(!changes.removed.isEmpty())removedFilms(changes.removed);
+                else if(changed)render(false);
+                if(!changes.added.isEmpty()){
+                    toast(changes.added.size()==1?"1 film added":changes.added.size()+" films added");
+                    // Metadata lookup is queued below, including previously unresolved scanned films.
+                }else if(manual)toast(scan.complete?"Scan complete":"Some files could not be scanned");
+                else if(!scan.complete&&!folder.isEmpty())toast("Film folder is unavailable. Your library was kept.");
+                List<JSONObject> unresolved=new java.util.ArrayList<>();
+                for(JSONObject film:FilmStore.list(this)){
+                    String uri=film.optString("uri");
+                    if(!film.optString("scanFolder").isEmpty()&&film.optString("imdbId").isEmpty()&&film.optString("localArt").isEmpty()&&!unavailableFiles.contains(uri)&&scannedMetadataAttempted.add(uri))unresolved.add(film);
+                }
+                if(!unresolved.isEmpty())resolveScannedFilms(unresolved);
+            });
+        });
+    }
+    private void removedFilms(List<JSONObject> movies){
+        if(movies.isEmpty())return;
+        java.util.Set<String> keys=new java.util.HashSet<>();
+        for(JSONObject f:movies)keys.add(f.optString("uri"));
+        if(selected!=null&&keys.contains(selected)){selected=null;op++;hideLoading();}
+        Runnable finish=()->{if(foreground&&!isDestroyed()&&!isFinishing()){render(false);toast(movies.size()==1?movies.get(0).optString("title")+": file deleted or moved. Removed from library.":movies.size()+" films removed: video files deleted or moved.");}};
+        if(filmGrid!=null&&selected==null&&FlickMotion.enabled(FlickTheme.motion(this))){
+            RecyclerView grid=filmGrid;
+            int[] pending={1};
+            Runnable ended=()->{if(--pending[0]==0)finish.run();};
+            for(int i=0;i<grid.getChildCount();i++){
+                View child=grid.getChildAt(i);
+                Object tag=child.getTag();
+                if(tag instanceof String&&keys.contains(tag)){
+                    ++pending[0];if(!FilmDust.animate(scene,child,ended))--pending[0];
+                }
+            }
+            ended.run();
+        }else finish.run();
+
+    }
+    private void resolveScannedFilms(List<JSONObject> added){
+        // Only confident matches are applied automatically. Ambiguous titles use the existing manual search.
+        FilmArtwork.IO.execute(()->{
+            for(JSONObject seed:added){
+                String uri=seed.optString("uri"),title=seed.optString("title"),year=seed.optString("yearHint");
+                if(title.isEmpty())continue;
+                try{
+                    JSONObject best=FilmMetadata.automatic(FilmMetadata.candidates(title,year),title,year);
+                    if(best==null)continue;
+                    JSONObject resolved=best;
+                    try{resolved=FilmMetadata.details(best.optString("id"));}catch(Exception ignored){}
+                    final JSONObject data=resolved;
+                    runOnUiThread(()->{
+                        if(isDestroyed()||isFinishing())return;
+                        JSONObject current=FilmStore.get(this,uri);
+                        if(current==null||!title.equals(current.optString("title"))||!current.optString("imdbId").isEmpty())return;
+                        applyFilmMetadata(current,best,data);FilmStore.put(this,current);
+                        if(foreground&&(selected==null||uri.equals(selected)))render(false);
+                    });
+                }catch(Exception ignored){}
+            }
+        });
+    }
+    @Override protected void onSaveInstanceState(Bundle out) { out.putString("selected", selected); out.putString("genre",genre);out.putInt("sort",sort);out.putBoolean("setupShown",setupShown); super.onSaveInstanceState(out); }
     @Override public void onBackPressed() {
         if(drawer.isDrawerOpen(Gravity.START)){drawer.closeDrawer(Gravity.START);} else if (selected != null) { selected = null; render(true); } else super.onBackPressed();
     }
@@ -182,7 +307,7 @@ public final class LibraryActivity extends AppCompatActivity {
         JSONObject film=selected==null?null:FilmStore.get(this,selected);
         if(film==null)selected=null;
         root=vertical();root.setBackgroundColor(BG);
-        filmContent=null;filmCount=null;genreTabs=null;
+        filmContent=null;filmCount=null;genreTabs=null;filmGrid=null;
         lastRenderedSelected=selected;lastRenderedGenre=genre;lastRenderedSort=sort;initialRender=true;
         if(!retainOutgoing)scene.removeAllViews();scene.addView(root,new FrameLayout.LayoutParams(-1,-1));
         ViewCompat.setOnApplyWindowInsetsListener(root,(v,insets)->{
@@ -237,7 +362,7 @@ public final class LibraryActivity extends AppCompatActivity {
             Chip chip=(Chip)genreTabs.getChildAt(i);
             if(genre.equals(chip.getTag()))genreTabs.check(chip.getId());
         }
-        filmContent.removeAllViews();
+        filmContent.removeAllViews();filmGrid=null;
         if(films.isEmpty()){
             LinearLayout empty=vertical();empty.setGravity(Gravity.CENTER);empty.setPadding(dp(24),dp(16),dp(24),dp(16));
             ImageView icon=new ImageView(this);icon.setImageResource(R.drawable.flickbase_library);icon.setColorFilter(ACCENT);empty.addView(icon,new LinearLayout.LayoutParams(dp(42),dp(42)));
@@ -246,7 +371,7 @@ public final class LibraryActivity extends AppCompatActivity {
             MaterialButton add=(MaterialButton)button(allFilms.isEmpty()?"Add film":"Clear filter",true,()->{if(allFilms.isEmpty())pick(ADD,"video/*");else{genre="";render(true);}});add.setIconResource(R.drawable.flickbase_add);empty.addView(add);
             filmContent.addView(empty,new FrameLayout.LayoutParams(-1,-1));if(animate)FlickMotion.enter(empty,FlickTheme.motion(this));return;
         }
-        RecyclerView grid = new RecyclerView(this);
+        RecyclerView grid = new RecyclerView(this);filmGrid=grid;
         int width = getResources().getConfiguration().screenWidthDp;
         int columns = Math.max(2, Math.min(4, (width-24)/235));
         grid.setLayoutManager(new GridLayoutManager(this,columns)); grid.setClipToPadding(false);
@@ -325,7 +450,7 @@ public final class LibraryActivity extends AppCompatActivity {
             String year=f.optString("year"),genre=tags.isEmpty()?"":tags.get(0);
             h.yearBadge.setText(year);h.yearBadge.setVisibility(year.isEmpty()?View.GONE:View.VISIBLE);
             h.genreBadge.setText(genre);h.genreBadge.setVisibility(genre.isEmpty()?View.GONE:View.VISIBLE);
-            String ed=f.optString("edition"); h.badge.setText(ed); h.badge.setVisibility(ed.isEmpty()?View.GONE:View.VISIBLE);
+            String uri=f.optString("uri");h.itemView.setTag(uri);String ed=unavailableFiles.contains(uri)?"File unavailable":f.optString("edition"); h.badge.setText(ed); h.badge.setVisibility(ed.isEmpty()?View.GONE:View.VISIBLE);
             h.spinner.setVisibility(View.VISIBLE);h.fallback.setVisibility(View.GONE);
             FilmArtwork.load(LibraryActivity.this,h.image,f.optString("localArt"),f.optString("poster"),f.optString("uri"),false,()->{h.spinner.setVisibility(View.GONE);h.fallback.setVisibility(h.image.getDrawable()==null?View.VISIBLE:View.GONE);});
             long duration=f.optLong("duration"), position=f.optLong("position");
@@ -369,6 +494,7 @@ public final class LibraryActivity extends AppCompatActivity {
         LinearLayout text=vertical();details.addView(text,new LinearLayout.LayoutParams(0,-2,1));
         TextView title=label(f.optString("title"),w>600?27:24,TEXT,true);title.setMaxLines(3);text.addView(title);
         long duration=f.optLong("duration"),pos=f.optLong("position");
+        if(unavailableFiles.contains(f.optString("uri"))){gap(text,6);text.addView(label("Video file unavailable. Reconnect storage or choose the film again.",13,MUTE,false));}
         String meta=f.optString("year");
         if(!f.optString("edition").isEmpty())meta+=(meta.isEmpty()?"":"  ·  ")+f.optString("edition");
         if(duration>0)meta+=(meta.isEmpty()?"":"  ·  ")+duration/60000+" min";
@@ -405,13 +531,21 @@ public final class LibraryActivity extends AppCompatActivity {
         super.onActivityResult(request,result,data);
         if(result!=RESULT_OK||data==null||data.getData()==null)return;
         Uri uri=data.getData();
+        if(request==FOLDER){
+            try{getContentResolver().takePersistableUriPermission(uri,Intent.FLAG_GRANT_READ_URI_PERMISSION);}
+            catch(SecurityException e){toast("Unable to keep access to this folder.");return;}
+            FlickTheme.prefs(this).edit().putString(SCAN_FOLDER,uri.toString()).putBoolean(SCAN_DEFERRED,true).apply();
+            if(foreground)scanLibrary(true);return;
+        }
         if(request!=ADD&&request!=ART&&request!=SUB)return;
         try {getContentResolver().takePersistableUriPermission(uri,Intent.FLAG_GRANT_READ_URI_PERMISSION);}
         catch(SecurityException e){toast("Choose a file from a provider that supports persistent access.");return;}
         if(request==ADD){
-            JSONObject film=FilmStore.get(this,uri.toString());
+            FilmStore.include(this,uri.toString());
+            JSONObject film=FilmStore.findDocument(this,uri.toString());
+            if(film!=null&&!uri.toString().equals(film.optString("uri"))){film=FilmStore.replaceUri(this,film.optString("uri"),uri.toString());}
             if(film==null){String file=fileName(uri);film=FilmStore.newFilm(uri,FilmStore.titleFromFile(file),FilmStore.editionFromFile(file));FilmStore.field(film,"yearHint",FilmName.year(file));FilmStore.put(this,film);}
-            selected=uri.toString();render(true);
+            selected=uri.toString();unavailableFiles.remove(selected);render(true);
             if(film.optString("imdbId").isEmpty()&&autoAttempted.add(selected))matchFilm(film,film.optString("title"),true);
         }else if(selected!=null){
             JSONObject film=FilmStore.get(this,selected);if(film==null)return;
@@ -425,14 +559,36 @@ public final class LibraryActivity extends AppCompatActivity {
         return uri.getLastPathSegment()==null?"Untitled":uri.getLastPathSegment();
     }
     private void play(JSONObject f,long position) {
-        Uri uri=Uri.parse(f.optString("uri"));
-        Intent i=new Intent(this,PlayerActivity.class).setAction(Intent.ACTION_VIEW).setData(uri);
-        i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-        i.putExtra(FilmStore.EXTRA_FILM_TITLE,f.optString("title"));
-        i.putExtra(FilmStore.EXTRA_FILM_POSITION, position);
-        if(!f.optString("subtitle").isEmpty())i.putExtra(FilmStore.EXTRA_FILM_SUBTITLE,f.optString("subtitle"));
-        startActivity(i);
-        FlickMotion.activity(this);
+        if(checkingPlay)return;
+        checkingPlay=true;
+        String key=f.optString("uri"),subtitle=f.optString("subtitle");
+        android.content.Context app=getApplicationContext();
+        scanExecutor.execute(()->{
+            FilmFiles.Status status=FilmFiles.probe(app,key);
+            boolean subOk=subtitle.isEmpty()||FilmFiles.probe(app,subtitle)==FilmFiles.Status.AVAILABLE;
+            runOnUiThread(()->{
+                checkingPlay=false;
+                if(!foreground||isDestroyed()||isFinishing()||!key.equals(selected))return;
+                JSONObject current=FilmStore.get(this,key);if(current==null)return;
+                if(status==FilmFiles.Status.MISSING){
+                    java.util.Map<String,FilmFiles.Status> statuses=new java.util.HashMap<>();statuses.put(key,status);
+                    FilmStore.Changes changes=FilmStore.reconcile(this,"",new FilmFiles.Scan(),statuses);
+                    removedFilms(changes.removed);return;
+                }
+                if(status!=FilmFiles.Status.AVAILABLE){
+                    unavailableFiles.add(key);render(false);toast("Video file unavailable. Check your storage and try again.");return;
+                }
+                unavailableFiles.remove(key);
+                Intent i=new Intent(this,PlayerActivity.class).setAction(Intent.ACTION_VIEW).setData(Uri.parse(key));
+                i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                i.putExtra(FilmStore.EXTRA_FILM_TITLE,current.optString("title"));
+                i.putExtra(FilmStore.EXTRA_FILM_POSITION,position);
+                if(subOk&&!subtitle.isEmpty())i.putExtra(FilmStore.EXTRA_FILM_SUBTITLE,subtitle);
+                else if(!subOk)toast("Subtitle file is unavailable. Playing without it.");
+                try{startActivity(i);FlickMotion.activity(this);}
+                catch(RuntimeException error){toast("Could not open this film.");}
+            });
+        });
     }
     private void edit(JSONObject f) {
         LinearLayout box=vertical();box.setPadding(dp(24),dp(12),dp(24),0);
@@ -506,16 +662,19 @@ public final class LibraryActivity extends AppCompatActivity {
             runOnUiThread(()->{
                 if(isDestroyed()||isFinishing()||token!=op)return;
                 hideLoading();JSONObject f=FilmStore.get(this,original.optString("uri"));if(f==null)return;
-                FilmStore.field(f,"imdbId",result.optString("id"));String title=FilmMetadata.name(data);
-                FilmStore.field(f,"title",title.isEmpty()?FilmMetadata.name(result):title);
-                FilmStore.field(f,"overview",data.optString("description",result.optString("description")));
-                FilmStore.field(f,"year",FilmMetadata.year(data));FilmStore.field(f,"genres",FilmMetadata.genres(data));
-                String poster=FilmMetadata.image(data,"poster");if(poster.isEmpty())poster=FilmMetadata.image(result,"poster");
-                FilmStore.field(f,"poster",poster);FilmStore.field(f,"backdrop",FilmMetadata.image(data,"background"));
-                FilmStore.field(f,"logo",FilmMetadata.image(data,"logo"));FilmStore.put(this,f);
+                applyFilmMetadata(f,result,data);FilmStore.put(this,f);
                 render(true);
             });
         });
+    }
+    private void applyFilmMetadata(JSONObject f,JSONObject result,JSONObject data){
+        FilmStore.field(f,"imdbId",result.optString("id"));String title=FilmMetadata.name(data);
+        FilmStore.field(f,"title",title.isEmpty()?FilmMetadata.name(result):title);
+        FilmStore.field(f,"overview",data.optString("description",result.optString("description")));
+        FilmStore.field(f,"year",FilmMetadata.year(data));FilmStore.field(f,"genres",FilmMetadata.genres(data));
+        String poster=FilmMetadata.image(data,"poster");if(poster.isEmpty())poster=FilmMetadata.image(result,"poster");
+        FilmStore.field(f,"poster",poster);FilmStore.field(f,"backdrop",FilmMetadata.image(data,"background"));
+        FilmStore.field(f,"logo",FilmMetadata.image(data,"logo"));
     }
     private void showLoading(String message){
         hideLoading();LinearLayout content=row();content.setPadding(dp(22),dp(22),dp(22),dp(22));
@@ -526,6 +685,6 @@ public final class LibraryActivity extends AppCompatActivity {
         loading.setOnCancelListener(d->op++);FlickMotion.show(loading,this);
     }
     private void hideLoading(){if(loading!=null){loading.dismiss();loading=null;}}
-    @Override protected void onDestroy(){hideLoading();super.onDestroy();}
+    @Override protected void onDestroy(){scanToken++;if(scanTask!=null)scanTask.cancel(true);scanExecutor.shutdownNow();hideLoading();super.onDestroy();}
     private void toast(String text){Toast.makeText(this,text,Toast.LENGTH_SHORT).show();}
 }
