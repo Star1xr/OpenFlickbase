@@ -114,10 +114,10 @@ jobs:
       - name: Upload APK artifact
         id: artifact
         continue-on-error: true
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
-          name: OpenFlickbase-arm64
-          path: dist/
+          archive: false
+          path: dist/OpenFlickbase-arm64.apk
           if-no-files-found: error
           retention-days: 3
       - name: Attach APK to draft release
